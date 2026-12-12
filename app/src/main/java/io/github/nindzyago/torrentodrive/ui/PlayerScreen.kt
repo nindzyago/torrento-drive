@@ -1,6 +1,8 @@
 package io.github.nindzyago.torrentodrive.ui
 
+import android.content.Context
 import android.net.Uri
+import android.os.Handler
 import android.view.KeyEvent as AndroidKey
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
@@ -13,13 +15,17 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -58,8 +64,18 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer
 import androidx.media3.ui.PlayerView
+import androidx.compose.foundation.BorderStroke
+import androidx.tv.material3.Border
+import androidx.tv.material3.Button
+import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Text
 import io.github.nindzyago.torrentodrive.Progress
 import io.github.nindzyago.torrentodrive.ExternalPlayer
@@ -76,6 +92,27 @@ private const val NEXT_CARD_MS = 20_000L
 private const val PRELOAD_NEXT_MS = 120_000L
 private const val HIDE_CONTROLS_MS = 5_000L
 private const val SEEK_STEP_MS = 10_000L
+
+/**
+ * Renderers with FFmpeg in front for sound only: it decodes every common audio format the same way on any box.
+ * Video stays with the hardware decoders (FFmpeg's would be software, far too slow for 1080p).
+ */
+@OptIn(UnstableApi::class)
+private class FfmpegAudioFirst(context: Context) : DefaultRenderersFactory(context) {
+    override fun buildAudioRenderers(
+        context: Context,
+        extensionRendererMode: Int,
+        mediaCodecSelector: MediaCodecSelector,
+        enableDecoderFallback: Boolean,
+        audioSink: AudioSink,
+        eventHandler: Handler,
+        eventListener: AudioRendererEventListener,
+        out: ArrayList<Renderer>,
+    ) {
+        out.add(FfmpegAudioRenderer(eventHandler, eventListener, audioSink))
+        super.buildAudioRenderers(context, EXTENSION_RENDERER_MODE_OFF, mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out)
+    }
+}
 
 /**
  * Built-in player (Media3/ExoPlayer) for a torrent's video files: remembers the position of every episode,
@@ -99,7 +136,12 @@ internal fun PlayerScreen(
     val context = LocalContext.current
     /** Another app can play the stream: without one, "Other player" would only end in a system error. */
     val hasExternal = remember { ExternalPlayer.available(context) }
-    val player = remember { ExoPlayer.Builder(context).setSeekBackIncrementMs(SEEK_STEP_MS).setSeekForwardIncrementMs(SEEK_STEP_MS).build() }
+    val player = remember {
+        // audio goes through FFmpeg first: TV boxes often lack (or only pretend to have) decoders for AC3, E-AC3, DTS
+        // and TrueHD, the usual sound of torrent releases, and play those tracks silently
+        val renderers = FfmpegAudioFirst(context).setEnableDecoderFallback(true)
+        ExoPlayer.Builder(context, renderers).setSeekBackIncrementMs(SEEK_STEP_MS).setSeekForwardIncrementMs(SEEK_STEP_MS).build()
+    }
 
     var file by remember { mutableStateOf(start) }
     val index = episodes.indexOf(file)
@@ -122,6 +164,10 @@ internal fun PlayerScreen(
     var interaction by remember { mutableIntStateOf(0) }
     /** The viewer dismissed the "next episode" card for the current episode. */
     var nextDismissed by remember { mutableStateOf(false) }
+    /** The audio and subtitles panel is open (it keeps the overlay on screen). */
+    var tracksOpen by remember { mutableStateOf(false) }
+    /** The panel was just closed: focus goes back to the button that opened it. */
+    var backToTracks by remember { mutableStateOf(false) }
     /** OK brought up the overlay: its key-up must not reach the play button that now has focus. */
     var swallowOkUp by remember { mutableStateOf(false) }
 
@@ -211,8 +257,8 @@ internal fun PlayerScreen(
         }
     }
 
-    LaunchedEffect(controls, interaction, playing) {
-        if (controls && playing) {
+    LaunchedEffect(controls, interaction, playing, tracksOpen) {
+        if (controls && playing && !tracksOpen) {
             delay(HIDE_CONTROLS_MS)
             controls = false
         }
@@ -222,21 +268,32 @@ internal fun PlayerScreen(
     val playFocus = remember { FocusRequester() }
     val nextFocus = remember { FocusRequester() }
     val errorFocus = remember { FocusRequester() }
-    LaunchedEffect(controls, nextCard, error) {
+    val tracksFocus = remember { FocusRequester() }
+    val tracksButtonFocus = remember { FocusRequester() }
+    LaunchedEffect(controls, nextCard, error, tracksOpen) {
         delay(50) // let the overlay compose before moving focus into it
         runCatching {
             when {
                 error != null -> errorFocus.requestFocus()
+                tracksOpen -> tracksFocus.requestFocus()
                 nextCard && !controls -> nextFocus.requestFocus()
+                controls && backToTracks -> tracksButtonFocus.requestFocus()
                 controls -> playFocus.requestFocus()
                 else -> rootFocus.requestFocus()
             }
         }
+        backToTracks = false
     }
 
-    BackHandler {
-        if (controls && error == null) controls = false else onExit()
+    fun back() {
+        when {
+            tracksOpen && error == null -> { tracksOpen = false; backToTracks = true }
+            controls && error == null -> controls = false
+            else -> onExit()
+        }
     }
+
+    BackHandler { back() }
 
     fun seekBy(ms: Long) {
         player.seekTo((player.currentPosition + ms).coerceIn(0L, (duration - 1000).coerceAtLeast(0L)))
@@ -254,9 +311,7 @@ internal fun PlayerScreen(
             .onPreviewKeyEvent { ev ->
                 // Back is handled here: with a button focused, Compose would spend it on moving focus instead
                 if (ev.key.nativeKeyCode == AndroidKey.KEYCODE_BACK) {
-                    if (ev.type == KeyEventType.KeyUp) {
-                        if (controls && error == null) controls = false else onExit()
-                    }
+                    if (ev.type == KeyEventType.KeyUp) back()
                     return@onPreviewKeyEvent true
                 }
                 val ok = ev.key.nativeKeyCode == AndroidKey.KEYCODE_DPAD_CENTER || ev.key.nativeKeyCode == AndroidKey.KEYCODE_ENTER
@@ -325,9 +380,20 @@ internal fun PlayerScreen(
                 onPrev = { prev?.let(::switchTo) },
                 onNext = { next?.let(::switchTo) },
                 onFromStart = { player.seekTo(0); resumedFrom = null },
-                onAudio = { cycleTrack(player, tracks, C.TRACK_TYPE_AUDIO, allowOff = false) },
-                onSubtitles = { cycleTrack(player, tracks, C.TRACK_TYPE_TEXT, allowOff = true) },
+                tracksFocus = tracksButtonFocus,
+                onTracks = { tracksOpen = true },
                 onExternal = if (hasExternal) { { save(); onExternal(file) } } else null,
+            )
+        }
+
+        if (tracksOpen && error == null) {
+            TracksPanel(
+                audio = trackOptions(tracks, C.TRACK_TYPE_AUDIO),
+                subs = trackOptions(tracks, C.TRACK_TYPE_TEXT),
+                subsOff = C.TRACK_TYPE_TEXT in player.trackSelectionParameters.disabledTrackTypes,
+                focus = tracksFocus,
+                onPick = { type, option -> selectTrack(player, type, option) },
+                modifier = Modifier.align(Alignment.CenterEnd),
             )
         }
 
@@ -377,8 +443,8 @@ private fun Overlay(
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onFromStart: () -> Unit,
-    onAudio: () -> Unit,
-    onSubtitles: () -> Unit,
+    tracksFocus: FocusRequester,
+    onTracks: () -> Unit,
     /** Null when no other app can play video: the button is not shown. */
     onExternal: (() -> Unit)?,
 ) {
@@ -411,7 +477,7 @@ private fun Overlay(
         ) {
             SeekBar(position, duration, buffered, onSeek)
             Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ButtonGap)) {
                 if (hasPrev) TvButton(stringResource(R.string.player_prev), onPrev, icon = Icon.Prev)
                 TvButton(
                     stringResource(if (playing) R.string.player_pause else R.string.player_play),
@@ -422,16 +488,15 @@ private fun Overlay(
                 )
                 if (hasNext) TvButton(stringResource(R.string.player_next), onNext, icon = Icon.Next)
                 if (resumedFrom != null) {
-                    Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.player_resumed, formatTime(resumedFrom)), fontSize = Type.Caption, color = Palette.Muted)
                     TvButton(stringResource(R.string.player_from_start), onFromStart)
                 }
                 Spacer(Modifier.weight(1f))
+                // one button for the whole choice of sound and subtitles; it opens the panel on the right
                 val audio = trackOptions(tracks, C.TRACK_TYPE_AUDIO)
-                if (audio.size > 1) TvButton(stringResource(R.string.player_audio, audio.firstOrNull { it.selected }?.label ?: "—"), onAudio)
                 val subs = trackOptions(tracks, C.TRACK_TYPE_TEXT)
-                if (subs.isNotEmpty()) {
-                    TvButton(stringResource(R.string.player_subs, subs.firstOrNull { it.selected }?.label ?: stringResource(R.string.player_off)), onSubtitles)
+                if (audio.size > 1 || subs.isNotEmpty()) {
+                    TvButton(stringResource(R.string.player_tracks), onTracks, Modifier.focusRequester(tracksFocus))
                 }
                 if (onExternal != null) TvButton(stringResource(R.string.player_external), onExternal)
             }
@@ -496,7 +561,7 @@ private fun NextEpisodeCard(
         Spacer(Modifier.height(4.dp))
         Text(stringResource(R.string.next_label, number, next.name), fontSize = Type.Body, fontWeight = FontWeight.SemiBold, color = Palette.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(ButtonGap)) {
             TvButton(stringResource(R.string.next_play), onPlay, Modifier.focusRequester(focus), primary = true, icon = Icon.Next)
             TvButton(stringResource(R.string.next_cancel), onCancel)
         }
@@ -540,7 +605,7 @@ private fun ErrorPanel(
     ) {
         Text(stringResource(R.string.player_error, message), fontSize = Type.Body, color = Palette.Text)
         Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(ButtonGap)) {
             // the recommended way out goes first and takes focus: another player if there is one, otherwise try again
             if (onExternal != null) {
                 TvButton(stringResource(R.string.player_external), onExternal, Modifier.focusRequester(focus), primary = true)
@@ -564,27 +629,92 @@ private fun trackOptions(tracks: Tracks, type: Int): List<TrackOption> {
             n++
             val f = g.getTrackFormat(i)
             val language = f.language?.takeIf { it != "und" }?.let { Locale.forLanguageTag(it).displayLanguage }
-            val label = listOfNotNull(f.label, language).distinct().joinToString(" · ").ifEmpty { fallback.format(n) }
+            // surround sound is worth knowing when several dubs differ only in it
+            val channels = when (f.channelCount) { 6 -> "5.1"; 8 -> "7.1"; else -> null }
+            val name = listOfNotNull(f.label, language).distinct().joinToString(" · ").ifEmpty { fallback.format(n) }
+            val label = listOfNotNull(name, channels).joinToString(" · ")
             TrackOption(g, i, label, g.isTrackSelected(i))
         }
     }
 }
 
-/** Switches to the next audio/subtitle track in a loop; subtitles also have an "off" step. */
-private fun cycleTrack(player: Player, tracks: Tracks, type: Int, allowOff: Boolean) {
-    val all = tracks.groups.filter { it.type == type }.flatMap { g -> (0 until g.length).filter(g::isTrackSupported).map { g to it } }
-    if (all.isEmpty()) return
-    val disabled = type in player.trackSelectionParameters.disabledTrackTypes
-    val current = if (disabled) -1 else all.indexOfFirst { (g, i) -> g.isTrackSelected(i) }
-    val nextIdx = current + 1
+/** Plays [option] of the tracks of [type]; null turns that type off (subtitles). */
+private fun selectTrack(player: Player, type: Int, option: TrackOption?) {
     val params = player.trackSelectionParameters.buildUpon()
-    if (nextIdx >= all.size && allowOff) {
+    if (option == null) {
         params.setTrackTypeDisabled(type, true)
     } else {
-        val (g, i) = all[nextIdx % all.size]
-        params.setTrackTypeDisabled(type, false).setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i))
+        params.setTrackTypeDisabled(type, false).setOverrideForType(TrackSelectionOverride(option.group.mediaTrackGroup, option.track))
     }
     player.trackSelectionParameters = params.build()
+}
+
+/**
+ * Audio and subtitles, picked from lists on the right of the screen; the choice applies at once and the panel stays
+ * open, so both can be set in one go. Back closes it. Focus starts on the audio track that is playing.
+ */
+@Composable
+private fun TracksPanel(
+    audio: List<TrackOption>,
+    subs: List<TrackOption>,
+    subsOff: Boolean,
+    focus: FocusRequester,
+    onPick: (type: Int, option: TrackOption?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val subsSelected = !subsOff && subs.any { it.selected }
+    // the row that gets focus: the playing audio track, else the selected subtitles, else the first row
+    val focusKey: Any? = audio.firstOrNull { it.selected } ?: audio.firstOrNull() ?: subs.firstOrNull { it.selected && subsSelected }
+    Column(
+        modifier
+            .fillMaxHeight()
+            .width(440.dp)
+            .background(Color(0xF2101116))
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 28.dp, vertical = 40.dp),
+    ) {
+        if (audio.isNotEmpty()) {
+            PanelHeader(stringResource(R.string.tracks_audio))
+            audio.forEach { o ->
+                TrackRow(o.label, o.selected, { onPick(C.TRACK_TYPE_AUDIO, o) }, if (o === focusKey) Modifier.focusRequester(focus) else Modifier)
+            }
+        }
+        if (subs.isNotEmpty()) {
+            if (audio.isNotEmpty()) Spacer(Modifier.height(24.dp))
+            PanelHeader(stringResource(R.string.tracks_subs))
+            TrackRow(stringResource(R.string.tracks_subs_off), !subsSelected, { onPick(C.TRACK_TYPE_TEXT, null) }, if (focusKey == null) Modifier.focusRequester(focus) else Modifier)
+            subs.forEach { o ->
+                TrackRow(o.label, subsSelected && o.selected, { onPick(C.TRACK_TYPE_TEXT, o) }, if (o === focusKey) Modifier.focusRequester(focus) else Modifier)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PanelHeader(text: String) {
+    Text(text.uppercase(), fontSize = Type.Caption, fontWeight = FontWeight.SemiBold, color = Palette.Muted, letterSpacing = 1.sp, modifier = Modifier.padding(start = 14.dp, bottom = 8.dp))
+}
+
+/** A row of the tracks panel: a check mark on the one playing. Full width, so it does not grow when focused. */
+@Composable
+private fun TrackRow(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().padding(vertical = 2.dp),
+        shape = ButtonDefaults.shape(Radius.M),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+        colors = ButtonDefaults.colors(
+            containerColor = Color.Transparent,
+            contentColor = if (selected) Palette.Text else Palette.Muted,
+            focusedContainerColor = Palette.Accent,
+            focusedContentColor = Palette.Text,
+        ),
+        border = ButtonDefaults.border(border = Border(BorderStroke(0.dp, Color.Transparent))),
+        scale = ButtonDefaults.scale(focusedScale = 1f),
+    ) {
+        Box(Modifier.width(28.dp)) { if (selected) TvIcon(Icon.Check, Palette.Text, 18.dp) }
+        Text(label, fontSize = Type.Body, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+    }
 }
 
 internal fun formatTime(ms: Long): String {

@@ -237,7 +237,7 @@ private fun ShelvesTab(
     val shown = if (tracker == null) all else all.filter { it.tracker.name == tracker }
 
     if (trackers.size > 1) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(ButtonGap), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
             item { TvButton(stringResource(R.string.shelf_all), { tracker = null }, selected = tracker == null) }
             items(trackers, key = { it }) { t -> TvButton(t, { tracker = t }, selected = tracker == t) }
         }

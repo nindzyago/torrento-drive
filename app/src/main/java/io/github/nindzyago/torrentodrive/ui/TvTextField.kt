@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,10 +34,12 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
@@ -55,6 +58,8 @@ private val Arrows = mapOf(
  * opens when OK is pressed on it and closes as soon as focus leaves. While the keyboard is open it takes
  * the D-pad itself; an arrow that reaches the field means the keyboard is closed, so it moves focus on.
  * The keyboard's action key ("Search", "Next"…) triggers [onImeAction].
+ * Each new value of [editRequest] (above zero) moves focus into the field and opens the keyboard, cursor at the end:
+ * for text put in from outside, such as a recent query picked to be corrected.
  */
 @Composable
 fun TvTextField(
@@ -65,6 +70,7 @@ fun TvTextField(
     password: Boolean = false,
     imeAction: ImeAction = ImeAction.Next,
     onImeAction: (() -> Unit)? = null,
+    editRequest: Int = 0,
 ) {
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -75,6 +81,9 @@ fun TvTextField(
     var editing by remember { mutableStateOf(false) }
     var okDown by remember { mutableStateOf(false) }
     val action = onImeAction ?: { focusManager.moveFocus(FocusDirection.Down) }
+    // text set from outside puts the cursor at its end, so it can be corrected right away
+    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
 
     fun startEditing() {
         editing = true
@@ -89,6 +98,7 @@ fun TvTextField(
     }
 
     DisposableEffect(Unit) { onDispose { keyboard?.hide() } }
+    LaunchedEffect(editRequest) { if (editRequest > 0) startEditing() }
 
     Box(
         modifier
@@ -140,8 +150,11 @@ fun TvTextField(
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
+            value = field,
+            onValueChange = {
+                field = it
+                if (it.text != value) onValueChange(it.text)
+            },
             singleLine = true,
             textStyle = TextStyle(color = Color.White, fontSize = Type.Caption),
             cursorBrush = SolidColor(if (editing) Accent else Color.Transparent),

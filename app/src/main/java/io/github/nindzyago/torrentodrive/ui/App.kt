@@ -42,6 +42,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -601,6 +602,15 @@ private fun HomeScreen(
         // search history shows only while the text field or the suggestions themselves have focus, not the voice button
         var fieldFocused by remember { mutableStateOf(false) }
         var suggestionsFocused by remember { mutableStateOf(false) }
+        // a picked recent query goes into the field to be corrected; the keyboard's Search key runs it
+        var editRequest by remember { mutableIntStateOf(0) }
+        // a spoken query searched again unchanged stays among the spoken ones
+        var pickedSpoken by remember { mutableStateOf<String?>(null) }
+        fun pick(q: String, spoken: Boolean) {
+            typed = q
+            pickedSpoken = q.takeIf { spoken }
+            editRequest++
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             TvButton(
                 stringResource(R.string.speak), onVoice,
@@ -616,13 +626,14 @@ private fun HomeScreen(
                     // Right goes up to the header buttons, not to a search suggestion that happens to stick out below
                     .focusProperties { right = if (update != null) updateFocus else settingsFocus },
                 imeAction = ImeAction.Search,
-                onImeAction = { onSearch(typed, QuerySource.Typed) },
+                onImeAction = { onSearch(typed, if (typed == pickedSpoken) QuerySource.Voice else QuerySource.Typed) },
+                editRequest = editRequest,
             )
         }
         if (fieldFocused || suggestionsFocused) {
             Column(Modifier.onFocusChanged { suggestionsFocused = it.hasFocus }) {
-                RecentQueries(stringResource(R.string.recent_typed), Icon.Search, searches.typed) { onSearch(it, QuerySource.Typed) }
-                RecentQueries(stringResource(R.string.recent_spoken), Icon.Mic, searches.voice) { onSearch(it, QuerySource.Voice) }
+                RecentQueries(stringResource(R.string.recent_typed), Icon.Search, searches.typed) { pick(it, spoken = false) }
+                RecentQueries(stringResource(R.string.recent_spoken), Icon.Mic, searches.voice) { pick(it, spoken = true) }
             }
         }
         if (setupShown) {
@@ -698,7 +709,7 @@ private fun ServerSetup(buttonModifier: Modifier) {
     }
 }
 
-/** A row of recent queries: label on the left, then suggestion buttons; pressing one searches right away. */
+/** A row of recent queries: label on the left, then suggestion buttons; pressing one puts it into the search field. */
 @Composable
 private fun RecentQueries(label: String, icon: Icon, queries: List<String>, onPick: (String) -> Unit) {
     if (queries.isEmpty()) return
@@ -707,7 +718,7 @@ private fun RecentQueries(label: String, icon: Icon, queries: List<String>, onPi
         TvIcon(icon, Palette.Muted, 12.dp)
         Spacer(Modifier.width(8.dp))
         Text(label, fontSize = Type.Caption, color = Palette.Muted, modifier = Modifier.width(62.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 2.dp, horizontal = 2.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(ButtonGap), contentPadding = PaddingValues(vertical = 4.dp, horizontal = 6.dp)) {
             items(queries, key = { it }) { q -> TvButton(q, { onPick(q) }) }
         }
     }
@@ -785,8 +796,8 @@ private fun ResultsScreen(s: Screen.Results, onOpen: (TorrentItem) -> Unit) {
                     .focusProperties { enter = { selectedChip } }
                     .focusGroup()
                     .horizontalScroll(rememberScrollState())
-                    .padding(2.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(ButtonGap),
             ) {
                 TvButton(stringResource(R.string.all_count, items.size), { category = null }, Modifier.focusRequester(allChip), selected = category == null)
                 counts.forEach { (c, n) ->
