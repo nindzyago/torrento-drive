@@ -62,6 +62,12 @@ internal object Radius {
     val L = RoundedCornerShape(16.dp)
 }
 
+/** Space between buttons in a row: room for the focused button's scale-up and its rounded ends. */
+internal val ButtonGap = 12.dp
+
+/** How much a focused button grows; the TV default (1.1) sticks out of rows and gets its rounded ends cut off. */
+private const val ButtonFocusScale = 1.05f
+
 /** Left and right inset of the screens' content from the screen edge (rows that scroll sideways bleed past it on the right). */
 internal val ScreenGutter = 44.dp
 
@@ -113,6 +119,7 @@ internal fun TvButton(
             focusedContentColor = Palette.Text,
         ),
         border = ButtonDefaults.border(border = Border(BorderStroke(1.dp, if (primary || selected) Color.Transparent else Palette.Line))),
+        scale = ButtonDefaults.scale(focusedScale = ButtonFocusScale),
     ) {
         if (icon != null) {
             TvIcon(icon, Palette.Text, if (large) 17.dp else 14.dp)
@@ -137,6 +144,7 @@ internal fun TvIconButton(icon: Icon, description: String, onClick: () -> Unit, 
             focusedContentColor = Palette.Text,
         ),
         border = ButtonDefaults.border(border = Border(BorderStroke(1.dp, Palette.Line), shape = CircleShape)),
+        scale = ButtonDefaults.scale(focusedScale = ButtonFocusScale),
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TvIcon(icon, Palette.Text, 18.dp) }
     }

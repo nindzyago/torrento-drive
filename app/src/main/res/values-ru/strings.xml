@@ -114,9 +114,10 @@
     <string name="player_pause">Пауза</string>
     <string name="player_resumed">Продолжили с %s</string>
     <string name="player_from_start">С начала</string>
-    <string name="player_audio">Озвучка: %s</string>
-    <string name="player_subs">Субтитры: %s</string>
-    <string name="player_off">выкл</string>
+    <string name="player_tracks">Озвучка и субтитры</string>
+    <string name="tracks_audio">Озвучка</string>
+    <string name="tracks_subs">Субтитры</string>
+    <string name="tracks_subs_off">Выключены</string>
     <string name="player_external">Другой плеер</string>
     <string name="player_buffering">Загрузка…</string>
     <string name="player_error">Не получается воспроизвести: %s</string>

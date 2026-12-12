@@ -238,7 +238,7 @@ private fun ConnectionSection(trackers: List<TrackerProvider>) {
                     scope.launch { Connection.diagnose(context, trackers) }
                 }
             })
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(ButtonGap))
             TvButton(stringResource(R.string.connection_check_again), { if (!checking && !diagnosing) scope.launch { Connection.check(context, trackers) } })
         }
         trackers.forEach { t -> ReachLine(t) }
@@ -392,7 +392,7 @@ private fun ShelfSections(trackers: List<TrackerProvider>, switches: SectionSwit
         if (t.sections.isEmpty()) {
             Text(stringResource(R.string.settings_sections_later, t.name), fontSize = Type.Caption, color = Palette.Muted)
         } else {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(2.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(ButtonGap), verticalArrangement = Arrangement.spacedBy(ButtonGap), modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
                 t.sections.forEach { s -> TvButton(s.title, { switches.toggle(t, s) }, selected = switches.isOn(t, s)) }
             }
         }

@@ -222,7 +222,7 @@ private fun WatchRow(
     if (r.error != null) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.open_failed, r.error), color = Palette.Accent, fontSize = Type.Caption, lineHeight = Type.CaptionLine)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(ButtonGap)) {
                 TvButton(stringResource(R.string.try_again), onRetry, Modifier.focusRequester(focus), primary = true, large = true)
                 TvButton(stringResource(R.string.player_back), onBack, large = true)
             }
@@ -278,7 +278,7 @@ private fun ServerDownPanel(detail: String, torrServe: Intent?, onRetry: () -> U
                 fontSize = Type.Caption, lineHeight = Type.CaptionLine, color = Palette.Muted,
             )
             Spacer(Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(ButtonGap)) {
                 if (torrServe != null) {
                     TvButton(stringResource(R.string.open_torrserve), { context.startActivity(torrServe) }, Modifier.focusRequester(focus), primary = true)
                 } else {

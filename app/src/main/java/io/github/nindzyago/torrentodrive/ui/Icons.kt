@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Simple 24×24 stroke icons as in the mockups, drawn by hand without an icon library. */
-enum class Icon { Mic, Search, Play, Pause, Prev, Next, Plus, Lock, ChevronUp, ChevronDown, Download, Gear, Globe, Info }
+enum class Icon { Mic, Search, Play, Pause, Prev, Next, Plus, Lock, ChevronUp, ChevronDown, Download, Gear, Globe, Info, Check }
 
 @Composable
 fun TvIcon(icon: Icon, color: Color, size: Dp = 20.dp, modifier: Modifier = Modifier) {
@@ -93,6 +93,10 @@ fun TvIcon(icon: Icon, color: Color, size: Dp = 20.dp, modifier: Modifier = Modi
                 drawCircle(color, 9f * u, p(12f, 12f), style = stroke)
                 drawCircle(color, 1.3f * u, p(12f, 7.8f))
                 drawLine(color, p(12f, 11f), p(12f, 17f), 2f * u, StrokeCap.Round)
+            }
+            Icon.Check -> {
+                drawLine(color, p(5f, 12.5f), p(10f, 17.5f), 2.4f * u, StrokeCap.Round)
+                drawLine(color, p(10f, 17.5f), p(19f, 7f), 2.4f * u, StrokeCap.Round)
             }
             Icon.Download -> {
                 drawLine(color, p(12f, 4f), p(12f, 15f), 2f * u, StrokeCap.Round)

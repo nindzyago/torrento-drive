@@ -111,9 +111,10 @@
     <string name="player_pause">Pause</string>
     <string name="player_resumed">Resumed at %s</string>
     <string name="player_from_start">From the start</string>
-    <string name="player_audio">Audio: %s</string>
-    <string name="player_subs">Subtitles: %s</string>
-    <string name="player_off">off</string>
+    <string name="player_tracks">Audio &amp; subtitles</string>
+    <string name="tracks_audio">Audio</string>
+    <string name="tracks_subs">Subtitles</string>
+    <string name="tracks_subs_off">Off</string>
     <string name="player_external">Other player</string>
     <string name="player_buffering">Loading…</string>
     <string name="player_error">Can’t play this file: %s</string>

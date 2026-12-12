@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.2
+
+- Player: sound in AC3, E-AC3, DTS and TrueHD now plays on every box. Audio is decoded by FFmpeg
+  inside the app instead of the box's own decoders, which many TVs lack or handle badly: on such
+  releases (most dubbed 1080p series) the video played in silence or only one dub had sound.
+- Player: one **Audio & subtitles** button instead of two. It opens a panel on the right with
+  every dub and subtitle track (name, language, 5.1) and a check mark on the one playing; the
+  choice applies at once, Back closes the panel.
+- Home: a recent query picked under the search field now goes into the field with the keyboard
+  open, ready to be corrected; the keyboard's search key runs it.
+- Buttons no longer get their rounded ends cut off when focused, and rows of buttons have a
+  little more room between them.
+
 ## 0.6.1
 
 - ByeDPI: when the network drops packets silently instead of resetting the connection, every

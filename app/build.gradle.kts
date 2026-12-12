@@ -16,8 +16,8 @@ android {
         applicationId = "io.github.nindzyago.torrentodrive"
         minSdk = 28
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.6.1"
+        versionCode = 13
+        versionName = "0.6.2"
     }
 
     // Release key: from environment variables (CI) or keystore.properties (your machine, git-ignored).
@@ -72,6 +72,8 @@ dependencies {
     implementation("org.jsoup:jsoup:1.23.2")
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
+    // FFmpeg audio decoders (AC3, E-AC3, DTS, TrueHD…): many TV boxes have no decoder for them and play such tracks silently
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1")
 
     testImplementation("junit:junit:4.13.2")
     // android.jar has org.json only as stubs; unit tests need the real thing
