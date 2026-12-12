@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.3
+
+- Player: the **Play / Pause** button keeps one width. In Russian "Смотреть" is longer than
+  "Пауза", so the button changed size with every press.
+
 ## 0.6.2
 
 - Player: sound in AC3, E-AC3, DTS and TrueHD now plays on every box. Audio is decoded by FFmpeg

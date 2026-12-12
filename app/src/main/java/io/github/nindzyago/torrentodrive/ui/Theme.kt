@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -93,7 +94,10 @@ internal fun TvCard(onClick: () -> Unit, modifier: Modifier = Modifier, content:
     )
 }
 
-/** Button: muted at rest, bright accent when focused; [primary] keeps a dim accent at rest so it still stands out. */
+/**
+ * Button: muted at rest, bright accent when focused; [primary] keeps a dim accent at rest so it still stands out.
+ * [sizedFor] lists every text the button can show (Play / Pause): it is as wide as the longest, so it keeps its size.
+ */
 @Composable
 internal fun TvButton(
     text: String,
@@ -103,6 +107,7 @@ internal fun TvButton(
     selected: Boolean = false,
     large: Boolean = false,
     icon: Icon? = null,
+    sizedFor: List<String> = emptyList(),
 ) {
     Button(
         onClick = onClick,
@@ -125,7 +130,13 @@ internal fun TvButton(
             TvIcon(icon, Palette.Text, if (large) 17.dp else 14.dp)
             androidx.compose.foundation.layout.Spacer(Modifier.padding(start = if (large) 9.dp else 6.dp))
         }
-        Text(text, fontSize = if (large) Type.Body else Type.Caption, fontWeight = if (large) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, softWrap = false)
+        val size = if (large) Type.Body else Type.Caption
+        val weight = if (large) FontWeight.SemiBold else FontWeight.Medium
+        // the other texts take up room invisibly, so the button is as wide as the longest of them
+        Box(contentAlignment = Alignment.Center) {
+            sizedFor.forEach { Text(it, fontSize = size, fontWeight = weight, maxLines = 1, softWrap = false, modifier = Modifier.alpha(0f)) }
+            Text(text, fontSize = size, fontWeight = weight, maxLines = 1, softWrap = false)
+        }
     }
 }
 

@@ -485,6 +485,8 @@ private fun Overlay(
                     Modifier.focusRequester(playFocus),
                     primary = true,
                     icon = if (playing) Icon.Pause else Icon.Play,
+                    // "Смотреть" is longer than "Пауза": the button keeps one width whichever it shows
+                    sizedFor = listOf(stringResource(R.string.player_play), stringResource(R.string.player_pause)),
                 )
                 if (hasNext) TvButton(stringResource(R.string.player_next), onNext, icon = Icon.Next)
                 if (resumedFrom != null) {
