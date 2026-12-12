@@ -165,10 +165,11 @@ Releases are built and signed by GitHub Actions ([release.yml](.github/workflows
 
 1. Bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section to
    [CHANGELOG.md](CHANGELOG.md).
-2. Tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
-3. The workflow builds `torrento-drive.apk`, signs it and attaches it to a new release.
+2. Merge it into `main`. When `main` has a `versionName` that has no release yet, the workflow
+   builds `torrento-drive.apk`, signs it and publishes it as release `v<versionName>`, creating
+   the tag. (Pushing a tag like `v0.2.0` by hand still works.)
    `releases/latest/download/torrento-drive.apk` then points to it, so the Downloader code
-   never changes.
+   never changes. Merges without a version bump publish nothing.
 
 The signing key lives outside the repository. The workflow reads it from these secrets:
 `RELEASE_KEYSTORE_BASE64` (the `.jks` file, base64), `RELEASE_STORE_PASSWORD`,
