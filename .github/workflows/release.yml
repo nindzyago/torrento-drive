@@ -1,36 +1,62 @@
-# Push a tag like v0.2.0 (matching versionName in app/build.gradle.kts) to publish a release.
+# Publishes a release for every new versionName in app/build.gradle.kts: a push to main whose version has no
+# release yet builds it and creates the tag v<version>. Pushing such a tag by hand still works too.
 name: Release
 
 on:
   push:
+    branches: [main]
     tags: ["v*"]
 
 permissions:
   contents: write
+
+# a tag push and a main push of the same version must not race: the second run finds the release and stops
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+
+      - name: Which version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          tag="v$version"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$tag" != "$GITHUB_REF_NAME" ]; then
+            echo "tag $GITHUB_REF_NAME != versionName $version"; exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "$tag is already released"
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.version.outputs.new == 'true'
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+      - if: steps.version.outputs.new == 'true'
+        uses: gradle/actions/setup-gradle@v4
       # the NDK and CMake build byedpi, the native core of the ByeDPI connection method
       - name: Install the NDK
+        if: steps.version.outputs.new == 'true'
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;29.0.14206865" "cmake;3.31.6" > /dev/null
 
-      - name: Check the tag matches versionName
-        run: |
-          version=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
-          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME != versionName $version"; exit 1; }
-
       - name: Restore the signing key
+        if: steps.version.outputs.new == 'true'
         run: echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
 
       - name: Build
+        if: steps.version.outputs.new == 'true'
         env:
           RELEASE_STORE_FILE: ${{ runner.temp }}/release.jks
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
@@ -42,7 +68,10 @@ jobs:
 
       # the file name stays the same in every release, so
       # .../releases/latest/download/torrento-drive.apk always points to the newest one
+      # on a main push this also creates the tag, on the commit that was built
       - name: Publish
+        if: steps.version.outputs.new == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" torrento-drive.apk --title "$GITHUB_REF_NAME" --generate-notes
+          TAG: ${{ steps.version.outputs.tag }}
+        run: gh release create "$TAG" torrento-drive.apk --title "$TAG" --target "$GITHUB_SHA" --generate-notes
