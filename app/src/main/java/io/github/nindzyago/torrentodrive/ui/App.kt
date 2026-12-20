@@ -272,8 +272,9 @@ fun App(
         }
         scope.launch {
             try {
-                val source = provider.source(item)
-                val hash = server.add(source, item.title)
+                // already in TorrServer (opened before): no need to ask the tracker again, which may be unreachable
+                val known = runCatching { server.findByTitle(item.title) }.getOrNull()
+                val hash = known ?: server.add(provider.source(item), item.title)
                 update(files.copy(hash = hash))
                 val all = server.awaitFiles(hash) { st -> scope.launch { update(files.copy(stats = st)) } }
                 val videos = all.filter { it.isVideo }.sortedBy { it.path }

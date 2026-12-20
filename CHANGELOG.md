@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.7
+
+- A release that TorrServer already has (one opened before, such as a series you are watching)
+  opens straight from TorrServer, without fetching its .torrent from the tracker again. So
+  **Continue watching** and releases opened earlier work even while RuTracker doesn't answer.
+
 ## 0.6.6
 
 - The app's own search keyboard from 0.6.4 is back (0.6.5 was a rollback build of 0.6.3, made to
