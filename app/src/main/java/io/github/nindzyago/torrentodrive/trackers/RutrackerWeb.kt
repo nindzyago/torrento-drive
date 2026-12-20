@@ -43,6 +43,13 @@ class RutrackerWeb(context: Context) {
     private val prefs = context.getSharedPreferences("rutracker", Context.MODE_PRIVATE)
     private val mutex = Mutex()
     private var pageLoaded: CompletableDeferred<Unit>? = null
+
+    /**
+     * Until when the site counts as silent: after a page that didn't load in time, everything else fails at once
+     * instead of waiting its own full timeout in the queue behind the lock (shelves, posters, a search, opening a release).
+     */
+    @Volatile
+    private var silentUntil = 0L
     private val pending = ConcurrentHashMap<String, CompletableDeferred<String>>()
 
     val webView: WebView = WebView(context).apply {
@@ -221,12 +228,18 @@ class RutrackerWeb(context: Context) {
     }
 
     private suspend fun load(url: String, interactive: Boolean = true) {
+        if (System.currentTimeMillis() < silentUntil) error(NOT_ANSWERING)
         val done = CompletableDeferred<Unit>()
         withContext(Dispatchers.Main) {
             pageLoaded = done
             webView.loadUrl(url)
         }
-        withTimeout(PAGE_TIMEOUT) { done.await() }
+        if (withTimeoutOrNull(PAGE_TIMEOUT) { done.await() } == null) {
+            silentUntil = System.currentTimeMillis() + SILENT_PAUSE
+            withContext(Dispatchers.Main) { webView.stopLoading() }
+            error(NOT_ANSWERING)
+        }
+        silentUntil = 0
         if (!interactive) {
             if (isChallenge()) error("$NAME: Cloudflare check, open a search to pass it")
             return
@@ -316,11 +329,15 @@ class RutrackerWeb(context: Context) {
     }
 
     /** Runs a JS function body and returns the result as JSON, the way evaluateJavascript returns it. */
-    private suspend fun js(body: String): String = withContext(Dispatchers.Main) {
-        suspendCancellableCoroutine { cont ->
-            webView.evaluateJavascript("(function(){$body})()") { cont.resume(it ?: "null") }
-        }
-    }
+    private suspend fun js(body: String): String =
+        // a WebView whose page hangs never calls back: without a timeout this would hold the lock for good
+        withTimeoutOrNull(JS_TIMEOUT) {
+            withContext(Dispatchers.Main) {
+                suspendCancellableCoroutine { cont ->
+                    webView.evaluateJavascript("(function(){$body})()") { cont.resume(it ?: "null") }
+                }
+            }
+        } ?: error("$NAME: the page did not answer")
 
     private suspend fun jsString(body: String): String? = JSONTokener(js(body)).nextValue() as? String
 
@@ -331,7 +348,7 @@ class RutrackerWeb(context: Context) {
         pending[id] = result
         js("($promise).then(function(r){TvBridge.done('$id',String(r));}).catch(function(e){TvBridge.fail('$id',String(e));});return true;")
         return try {
-            withTimeout(PAGE_TIMEOUT) { result.await() }
+            withTimeoutOrNull(FETCH_TIMEOUT) { result.await() } ?: error(NOT_ANSWERING)
         } finally {
             pending.remove(id)
         }
@@ -427,7 +444,13 @@ class RutrackerWeb(context: Context) {
             });
             return JSON.stringify(out);
         """.trimIndent()
-        private const val PAGE_TIMEOUT = 60_000L
+        private const val PAGE_TIMEOUT = 25_000L
+        private const val FETCH_TIMEOUT = 30_000L
+        private const val JS_TIMEOUT = 15_000L
+
+        /** How long to fail at once after a page timed out, before trying the site again. */
+        private const val SILENT_PAUSE = 60_000L
+        private const val NOT_ANSWERING = "$NAME is not answering: in Settings → Connection try Automatic"
         private const val CHALLENGE_TIMEOUT = 180_000L
 
         private val SEARCH_JS = """

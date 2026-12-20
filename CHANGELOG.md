@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.6
+
+- The app's own search keyboard from 0.6.4 is back (0.6.5 was a rollback build of 0.6.3, made to
+  check whether 0.6.4 broke search; it didn't).
+- RuTracker no longer freezes search and opening releases when the site doesn't answer (for example
+  when the connection is set to **Direct** on a network that silently drops RuTracker). A page now
+  gets 25 s instead of 60, and after one page times out everything else on RuTracker fails at once
+  for a minute instead of each waiting its own turn behind the shelves and posters. Before, a search
+  could sit on "Searching RuTracker, Rutor…" for minutes.
+- Search shows the other trackers' results after at most 45 s, with "RuTracker: did not answer",
+  instead of waiting for every tracker.
+
 ## 0.6.4
 
 - Home: search has its own on-screen keyboard instead of the box's system one. A recent query

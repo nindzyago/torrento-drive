@@ -109,6 +109,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 private sealed interface Screen {
     data object Home : Screen
@@ -191,7 +192,14 @@ fun App(
         scope.launch {
             Connection.awaitReady()
             val found = coroutineScope {
-                plan.ask.map { t -> async { t.name to runCatching { t.search(query.text) } } }.awaitAll()
+                plan.ask.map { t ->
+                    async {
+                        // one tracker that doesn't answer must not hold back the others' results
+                        t.name to runCatching {
+                            withTimeoutOrNull(SEARCH_TIMEOUT) { t.search(query.text) } ?: error(context.getString(R.string.tracker_silent))
+                        }
+                    }
+                }.awaitAll()
             }
             val items = found.flatMap { it.second.getOrDefault(emptyList()) }
             val notes = signInNotes + found.mapNotNull { (name, r) ->
@@ -686,6 +694,9 @@ private fun HomeScreen(
         }
     }
 }
+
+/** Longest wait for one tracker's search results. */
+private const val SEARCH_TIMEOUT = 45_000L
 
 /** A newer release found on GitHub and where its installation stands. */
 internal data class UpdateState(val update: Update, val busy: Boolean = false, val failed: Boolean = false)
