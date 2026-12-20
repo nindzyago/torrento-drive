@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.5
+
+- Rollback: the code of 0.6.3 under a higher version number, so it installs over 0.6.4 without
+  losing sign-ins and history. Built to check whether 0.6.4 broke search and opening releases.
+
 ## 0.6.3
 
 - Player: the **Play / Pause** button keeps one width. In Russian "Смотреть" is longer than

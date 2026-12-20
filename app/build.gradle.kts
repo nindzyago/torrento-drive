@@ -16,8 +16,8 @@ android {
         applicationId = "io.github.nindzyago.torrentodrive"
         minSdk = 28
         targetSdk = 36
-        versionCode = 14
-        versionName = "0.6.3"
+        versionCode = 16
+        versionName = "0.6.5"
     }
 
     // Release key: from environment variables (CI) or keystore.properties (your machine, git-ignored).
