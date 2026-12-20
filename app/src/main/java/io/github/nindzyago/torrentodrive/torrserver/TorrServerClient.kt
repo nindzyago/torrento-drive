@@ -10,6 +10,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
@@ -51,6 +52,16 @@ data class TorrentStats(
 class TorrServerClient(private val baseUrl: String = "http://127.0.0.1:8090") {
 
     companion object {
+        /** Hash of the torrent in TorrServer's [list] whose title is exactly [title] (the app adds torrents under the release title). */
+        fun hashByTitle(list: JSONArray, title: String): String? {
+            if (title.isBlank()) return null
+            for (i in 0 until list.length()) {
+                val t = list.optJSONObject(i) ?: continue
+                if (t.optString("title") == title) return t.optString("hash").takeIf { it.isNotEmpty() }
+            }
+            return null
+        }
+
         /**
          * Whether [e] says nothing listens on TorrServer's address ([host]:[port]): connection refused or failed.
          * Only failures naming that address count, so a tracker website that can't be reached is not mistaken for it.
@@ -82,6 +93,21 @@ class TorrServerClient(private val baseUrl: String = "http://127.0.0.1:8090") {
             is TorrentSource.File -> upload(source.bytes, title)
         }
         added.getString("hash")
+    }
+
+    /**
+     * The hash of a torrent TorrServer already has under [title], or null. Such a torrent opens without going back
+     * to the tracker for its .torrent or magnet, so releases already started still open while the tracker is down.
+     */
+    suspend fun findByTitle(title: String): String? = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url("$baseUrl/torrents")
+            .post(JSONObject().put("action", "list").toString().toRequestBody("application/json".toMediaType()))
+            .build()
+        Http.client.newCall(request).execute().use { resp ->
+            if (!resp.isSuccessful) error("TorrServer answered HTTP ${resp.code}")
+            hashByTitle(JSONArray(resp.body.string()), title)
+        }
     }
 
     /** Waits for torrent metadata; [onStats] is called every second to show seeders and speed. */

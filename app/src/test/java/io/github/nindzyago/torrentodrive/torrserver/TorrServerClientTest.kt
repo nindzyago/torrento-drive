@@ -1,6 +1,9 @@
 package io.github.nindzyago.torrentodrive.torrserver
 
+import org.json.JSONArray
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
@@ -30,5 +33,21 @@ class TorrServerClientTest {
     fun otherServerErrorsAreNotUnreachable() {
         assertFalse(TorrServerClient.isUnreachable(IllegalStateException("TorrServer answered HTTP 500")))
         assertFalse(TorrServerClient.isUnreachable(SocketTimeoutException("timeout")))
+    }
+
+    private val list = JSONArray(
+        """[{"title":"Лучше звоните Солу / Сезон: 4","hash":"aaa","stat_string":"Torrent in db"},
+            {"title":"Big Buck Bunny","hash":"bbb"}]""",
+    )
+
+    @Test
+    fun findsTorrentByExactTitle() {
+        assertEquals("aaa", TorrServerClient.hashByTitle(list, "Лучше звоните Солу / Сезон: 4"))
+    }
+
+    @Test
+    fun otherTitlesAreNotMatched() {
+        assertNull(TorrServerClient.hashByTitle(list, "Лучше звоните Солу / Сезон: 5"))
+        assertNull(TorrServerClient.hashByTitle(list, ""))
     }
 }
