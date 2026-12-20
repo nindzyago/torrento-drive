@@ -226,4 +226,7 @@
         <item quantity="other">%d connected</item>
     </plurals>
     <string name="more">more</string>
+    <string name="kb_search">Search</string>
+    <string name="kb_space">Space</string>
+    <string name="kb_clear">Clear</string>
 </resources>
