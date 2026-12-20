@@ -242,4 +242,5 @@
     <string name="kb_search">Найти</string>
     <string name="kb_space">Пробел</string>
     <string name="kb_clear">Стереть</string>
+    <string name="tracker_silent">не ответил</string>
 </resources>
