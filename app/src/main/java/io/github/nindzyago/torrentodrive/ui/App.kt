@@ -69,7 +69,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -520,6 +519,7 @@ private fun HomeScreen(
     val setupFocus = remember { FocusRequester() }
     val updateFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
+    val fieldFocus = remember { FocusRequester() }
     var typed by remember { mutableStateOf("") }
     var voiceFocused by remember { mutableStateOf(false) }
     var setupFocused by remember { mutableStateOf(false) }
@@ -566,95 +566,124 @@ private fun HomeScreen(
         focusHome()
     }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Logo(36.dp)
-            Spacer(Modifier.weight(1f))
-            val (dot, label) = when (serverAlive) {
-                null -> Palette.Muted to stringResource(R.string.server_checking)
-                true -> Palette.Good to (listOf("TorrServer") + signedIn).joinToString(" · ")
-                false -> Palette.Accent to stringResource(R.string.server_down)
-            }
-            Box(Modifier.size(6.dp).background(dot, CircleShape))
-            Spacer(Modifier.width(8.dp))
-            Text(label, fontSize = Type.Caption, color = Palette.Muted)
-            if (unreachable.isNotEmpty()) {
-                Spacer(Modifier.width(16.dp))
-                Box(Modifier.size(6.dp).background(Palette.Warn, CircleShape))
+    // search history shows only while the text field or the suggestions themselves have focus, not the voice button
+    var fieldFocused by remember { mutableStateOf(false) }
+    var suggestionsFocused by remember { mutableStateOf(false) }
+    // the app's own keyboard (the box's system one can't be told to start on its Search key)
+    var keyboardOpen by remember { mutableStateOf(false) }
+    var openRequest by remember { mutableIntStateOf(0) }
+    var startOnSearch by remember { mutableStateOf(false) }
+    // a spoken query searched again unchanged stays among the spoken ones
+    var pickedSpoken by remember { mutableStateOf<String?>(null) }
+    fun openKeyboard(onSearchKey: Boolean) {
+        startOnSearch = onSearchKey
+        keyboardOpen = true
+        openRequest++
+    }
+    // a picked recent query goes into the field with the keyboard open on Search: OK runs it, or correct it first
+    fun pick(q: String, spoken: Boolean) {
+        typed = q
+        pickedSpoken = q.takeIf { spoken }
+        openKeyboard(onSearchKey = true)
+    }
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Logo(36.dp)
+                Spacer(Modifier.weight(1f))
+                val (dot, label) = when (serverAlive) {
+                    null -> Palette.Muted to stringResource(R.string.server_checking)
+                    true -> Palette.Good to (listOf("TorrServer") + signedIn).joinToString(" · ")
+                    false -> Palette.Accent to stringResource(R.string.server_down)
+                }
+                Box(Modifier.size(6.dp).background(dot, CircleShape))
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.trackers_unreachable, unreachable.joinToString(", ")), fontSize = Type.Caption, color = Palette.Warn)
-            }
-            Spacer(Modifier.width(20.dp))
-            if (update != null) {
-                val label = when {
-                    update.busy -> stringResource(R.string.update_downloading)
-                    update.failed -> stringResource(R.string.update_failed)
-                    else -> stringResource(R.string.update_available, update.update.version)
+                Text(label, fontSize = Type.Caption, color = Palette.Muted)
+                if (unreachable.isNotEmpty()) {
+                    Spacer(Modifier.width(16.dp))
+                    Box(Modifier.size(6.dp).background(Palette.Warn, CircleShape))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.trackers_unreachable, unreachable.joinToString(", ")), fontSize = Type.Caption, color = Palette.Warn)
                 }
-                TvButton(label, onUpdate, Modifier.focusRequester(updateFocus), icon = Icon.Download)
-                Spacer(Modifier.width(12.dp))
-            }
-            TvIconButton(Icon.Gear, stringResource(R.string.settings), onSettings, Modifier.focusRequester(settingsFocus))
-        }
-        Spacer(Modifier.height(48.dp))
-        Text(stringResource(R.string.home_title), fontSize = Type.Hero, fontWeight = FontWeight.Bold, color = Palette.Text, letterSpacing = (-0.5).sp)
-        Spacer(Modifier.height(20.dp))
-        // search history shows only while the text field or the suggestions themselves have focus, not the voice button
-        var fieldFocused by remember { mutableStateOf(false) }
-        var suggestionsFocused by remember { mutableStateOf(false) }
-        // a picked recent query goes into the field to be corrected; the keyboard's Search key runs it
-        var editRequest by remember { mutableIntStateOf(0) }
-        // a spoken query searched again unchanged stays among the spoken ones
-        var pickedSpoken by remember { mutableStateOf<String?>(null) }
-        fun pick(q: String, spoken: Boolean) {
-            typed = q
-            pickedSpoken = q.takeIf { spoken }
-            editRequest++
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TvButton(
-                stringResource(R.string.speak), onVoice,
-                Modifier.focusRequester(voiceFocus).onFocusChanged { voiceFocused = it.isFocused },
-                primary = true, large = true, icon = Icon.Mic,
-            )
-            Spacer(Modifier.width(12.dp))
-            TvTextField(
-                typed, { typed = it }, stringResource(R.string.search_hint),
-                Modifier
-                    .width(345.dp)
-                    .onFocusChanged { fieldFocused = it.hasFocus }
-                    // Right goes up to the header buttons, not to a search suggestion that happens to stick out below
-                    .focusProperties { right = if (update != null) updateFocus else settingsFocus },
-                imeAction = ImeAction.Search,
-                onImeAction = { onSearch(typed, if (typed == pickedSpoken) QuerySource.Voice else QuerySource.Typed) },
-                editRequest = editRequest,
-            )
-        }
-        if (fieldFocused || suggestionsFocused) {
-            Column(Modifier.onFocusChanged { suggestionsFocused = it.hasFocus }) {
-                RecentQueries(stringResource(R.string.recent_typed), Icon.Search, searches.typed) { pick(it, spoken = false) }
-                RecentQueries(stringResource(R.string.recent_spoken), Icon.Mic, searches.voice) { pick(it, spoken = true) }
-            }
-        }
-        if (setupShown) {
-            ServerSetup(Modifier.focusRequester(setupFocus).onFocusChanged { setupFocused = it.isFocused })
-        }
-        Spacer(Modifier.weight(1f))
-        HomePanel(
-            shelfView = shelfView,
-            restore = restore,
-            onOpen = onOpenShelf,
-            continueEmpty = history.isEmpty(),
-            onRestoreFailed = { focusHome() },
-            onOpenChange = { panelOpen = it },
-            continueContent = { firstCard ->
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(top = 6.dp, bottom = 6.dp, start = 4.dp, end = ScreenGutter)) {
-                    itemsIndexed(history, key = { _, e -> "${e.item.trackerId}:${e.item.link}" }) { i, e ->
-                        HistoryCard(e, progressOf(e), if (i == 0) Modifier.focusRequester(firstCard) else Modifier, onClick = { onResume(e) })
+                Spacer(Modifier.width(20.dp))
+                if (update != null) {
+                    val label = when {
+                        update.busy -> stringResource(R.string.update_downloading)
+                        update.failed -> stringResource(R.string.update_failed)
+                        else -> stringResource(R.string.update_available, update.update.version)
                     }
+                    TvButton(label, onUpdate, Modifier.focusRequester(updateFocus), icon = Icon.Download)
+                    Spacer(Modifier.width(12.dp))
                 }
-            },
-        )
+                TvIconButton(Icon.Gear, stringResource(R.string.settings), onSettings, Modifier.focusRequester(settingsFocus))
+            }
+            Spacer(Modifier.height(48.dp))
+            Text(stringResource(R.string.home_title), fontSize = Type.Hero, fontWeight = FontWeight.Bold, color = Palette.Text, letterSpacing = (-0.5).sp)
+            Spacer(Modifier.height(20.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TvButton(
+                    stringResource(R.string.speak), onVoice,
+                    Modifier.focusRequester(voiceFocus).onFocusChanged { voiceFocused = it.isFocused },
+                    primary = true, large = true, icon = Icon.Mic,
+                )
+                Spacer(Modifier.width(12.dp))
+                SearchField(
+                    typed, stringResource(R.string.search_hint),
+                    editing = keyboardOpen,
+                    onOpen = { openKeyboard(onSearchKey = typed.isNotBlank()) },
+                    modifier = Modifier
+                        .width(345.dp)
+                        .focusRequester(fieldFocus)
+                        .onFocusChanged {
+                            fieldFocused = it.hasFocus
+                            if (it.hasFocus) keyboardOpen = false
+                        }
+                        // Right goes up to the header buttons, not to a search suggestion that happens to stick out below
+                        .focusProperties { right = if (update != null) updateFocus else settingsFocus },
+                )
+            }
+            if (!keyboardOpen && (fieldFocused || suggestionsFocused)) {
+                Column(Modifier.onFocusChanged { suggestionsFocused = it.hasFocus }) {
+                    RecentQueries(stringResource(R.string.recent_typed), Icon.Search, searches.typed) { pick(it, spoken = false) }
+                    RecentQueries(stringResource(R.string.recent_spoken), Icon.Mic, searches.voice) { pick(it, spoken = true) }
+                }
+            }
+            if (setupShown && !keyboardOpen) {
+                ServerSetup(Modifier.focusRequester(setupFocus).onFocusChanged { setupFocused = it.isFocused })
+            }
+            Spacer(Modifier.weight(1f))
+            HomePanel(
+                shelfView = shelfView,
+                restore = restore,
+                onOpen = onOpenShelf,
+                continueEmpty = history.isEmpty(),
+                onRestoreFailed = { focusHome() },
+                onOpenChange = { panelOpen = it },
+                continueContent = { firstCard ->
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(top = 6.dp, bottom = 6.dp, start = 4.dp, end = ScreenGutter)) {
+                        itemsIndexed(history, key = { _, e -> "${e.item.trackerId}:${e.item.link}" }) { i, e ->
+                            HistoryCard(e, progressOf(e), if (i == 0) Modifier.focusRequester(firstCard) else Modifier, onClick = { onResume(e) })
+                        }
+                    }
+                },
+            )
+        }
+        if (keyboardOpen) {
+            TvKeyboard(
+                typed, { typed = it },
+                onSearch = { onSearch(typed, if (typed == pickedSpoken) QuerySource.Voice else QuerySource.Typed) },
+                onClose = { runCatching { fieldFocus.requestFocus() } },
+                onLeaveUp = { runCatching { fieldFocus.requestFocus() } },
+                openRequest = openRequest,
+                startOnSearch = startOnSearch,
+                onBlur = { keyboardOpen = false },
+                // over the shelves, like a system keyboard, so nothing below moves when it opens
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .width(720.dp)
+                    .zIndex(2f),
+            )
+        }
     }
 }
 

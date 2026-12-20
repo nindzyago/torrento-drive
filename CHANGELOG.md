@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.4
+
+- Home: search has its own on-screen keyboard instead of the box's system one. A recent query
+  picked under the search field opens it with the highlight already on **Search**, so one press
+  of OK (or ✕ / A on a gamepad) runs it; to correct it first, move to the letters. The system
+  keyboard can't be told where to start and always put the highlight in the middle of the letters.
+- The keyboard has Russian and English letters, digits, space, delete and **Clear**; Back closes
+  it, Up from the top row returns to the field. It opens over the shelves, so nothing below moves.
+  Typing on a hardware keyboard or the remote's number keys still works; on a gamepad X deletes
+  and Y adds a space.
+
 ## 0.6.3
 
 - Player: the **Play / Pause** button keeps one width. In Russian "Смотреть" is longer than
