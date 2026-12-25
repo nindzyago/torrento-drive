@@ -6,7 +6,7 @@ import java.net.InetSocketAddress
 
 /**
  * A way to reach the trackers' websites. Only searching goes this way (tracker pages, .torrent files,
- * posters); video always goes straight through TorrServer.
+ * posters); the torrent engine always connects directly.
  *
  * To add a method: implement this interface in a new file in this package and add it to [ConnectionMethods].
  */

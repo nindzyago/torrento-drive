@@ -3,11 +3,11 @@ package io.github.nindzyago.torrentodrive
 import android.content.Context
 import android.content.pm.ApplicationInfo
 
-/** A newer release on GitHub. */
+/** A newer version. */
 data class Update(val version: String, val apkUrl: String)
 
 /**
- * Checks the project's latest GitHub release and installs its APK over the running app.
+ * Checks the project's latest GitHub release (test builds: the one on the home network) and installs its APK over the running app.
  * Release builds only: a debug build is signed with another key and can't be updated this way.
  */
 class Updates(private val context: Context) {
@@ -20,13 +20,15 @@ class Updates(private val context: Context) {
     /** The latest release if it is newer than this build, else null (also when offline). */
     suspend fun check(): Update? {
         if (!enabled) return null
-        val (version, apk) = ApkInstaller.latestRelease(REPO) ?: return null
+        val (version, apk) = (if (LOCAL.isEmpty()) ApkInstaller.latestRelease(REPO) else ApkInstaller.latestLocal(LOCAL)) ?: return null
         return Update(version, apk).takeIf { isNewer(version, current) }
     }
 
     suspend fun install(update: Update) = ApkInstaller.install(context, update.apkUrl)
 
     companion object {
+        /** Set in test builds only: where on the home network their updates come from. */
+        private const val LOCAL = BuildConfig.LOCAL_UPDATES
         private const val REPO = "nindzyago/torrento-drive"
 
         /** Compares dotted versions numerically: 0.10.0 > 0.9.1. */

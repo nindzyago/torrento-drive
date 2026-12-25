@@ -8,6 +8,6 @@ labels: bug
 
 **What you expected:**
 
-**Device:** model, Android version, Torrento Drive version, TorrServe version
+**Device:** model, Android version, Torrento Drive version
 
 **Steps to reproduce:**

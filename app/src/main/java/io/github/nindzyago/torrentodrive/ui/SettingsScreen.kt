@@ -67,7 +67,7 @@ import androidx.compose.foundation.layout.FlowRow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class Section { Connection, Trackers, TorrServer, Language, About }
+private enum class Section { Connection, Trackers, Language, About }
 
 /** Settings: sections on the left (focusing one opens it), the section itself on the right. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -76,7 +76,6 @@ internal fun SettingsScreen(
     trackers: List<TrackerProvider>,
     switches: TrackerSwitches,
     sectionSwitches: SectionSwitches,
-    serverVersion: String?,
     onSignOut: (TrackerProvider) -> Unit,
     update: UpdateState?,
     onUpdate: () -> Unit,
@@ -102,7 +101,6 @@ internal fun SettingsScreen(
                     NavItem(icon, emoji, title, section == s, Modifier.focusRequester(focus.getValue(s)), dot) { section = s }
                 item(Section.Connection, Icon.Globe, null, stringResource(R.string.settings_connection))
                 item(Section.Trackers, Icon.Search, null, stringResource(R.string.trackers))
-                item(Section.TorrServer, Icon.Play, null, "TorrServer", if (serverVersion != null) Palette.Good else Palette.Accent)
                 item(Section.Language, null, language.flag, stringResource(R.string.settings_language))
                 item(Section.About, Icon.Info, null, stringResource(R.string.settings_about))
             }
@@ -117,7 +115,6 @@ internal fun SettingsScreen(
                         TrackersSection(trackers, switches, onSignOut)
                         ShelfSections(trackers.filter(switches::isOn), sectionSwitches)
                     }
-                    Section.TorrServer -> TorrServerSection(serverVersion)
                     Section.Language -> LanguageSection()
                     Section.About -> AboutSection(update, onUpdate, onCheckUpdates)
                 }
@@ -419,74 +416,6 @@ private fun Switch(on: Boolean, onToggle: () -> Unit) {
 }
 
 @Composable
-private fun TorrServerSection(version: String?) {
-    val context = LocalContext.current
-    var launch by remember { mutableStateOf(torrServeLaunch(context)) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(2000)
-            launch = torrServeLaunch(context)
-        }
-    }
-    SectionHeader("TorrServer")
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(Palette.Surface, Radius.M)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(9.dp).background(if (version != null) Palette.Good else Palette.Accent, CircleShape))
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                stringResource(if (version != null) R.string.torrserver_running else R.string.server_down),
-                fontSize = Type.Body, fontWeight = FontWeight.SemiBold, color = Palette.Text,
-            )
-            Text(listOfNotNull(version, "127.0.0.1:8090").joinToString(" · "), fontSize = Type.Caption, color = Palette.Muted)
-        }
-        val open = launch
-        if (open != null) {
-            TvButton(stringResource(R.string.open_torrserve), { context.startActivity(open) }, primary = true)
-            Spacer(Modifier.width(8.dp))
-        }
-        InstallTorrServeButton(reinstall = open != null)
-    }
-    Spacer(Modifier.height(4.dp))
-    Text(stringResource(R.string.torrserver_help_title).uppercase(), fontSize = Type.Caption, fontWeight = FontWeight.Medium, color = Palette.Muted, letterSpacing = 1.sp)
-    Text(stringResource(R.string.torrserver_help, TORRSERVE_CODE), fontSize = Type.Caption, color = Palette.Muted, lineHeight = Type.CaptionLine, modifier = Modifier.width(600.dp))
-}
-
-/** Downloads the latest TorrServe from GitHub and installs it (over the installed one if [reinstall]). */
-@Composable
-internal fun InstallTorrServeButton(
-    reinstall: Boolean,
-    primary: Boolean = !reinstall,
-    modifier: Modifier = Modifier,
-    large: Boolean = false,
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var installing by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-    val label = when {
-        installing -> R.string.torrserve_downloading
-        failed -> R.string.torrserve_failed
-        reinstall -> R.string.torrserve_reinstall
-        else -> R.string.install_torrserve
-    }
-    TvButton(stringResource(label), {
-        if (!installing) scope.launch {
-            installing = true
-            failed = false
-            val apk = ApkInstaller.latestRelease(TORRSERVE_REPO)?.second ?: TORRSERVE_APK
-            failed = runCatching { ApkInstaller.install(context, apk) }.isFailure
-            installing = false
-        }
-    }, modifier, primary = primary, large = large, icon = Icon.Download)
-}
-
-@Composable
 private fun LanguageSection() {
     val context = LocalContext.current
     val chosen = remember { AppLanguage.chosen(context) }
@@ -537,17 +466,3 @@ private fun AboutSection(update: UpdateState?, onUpdate: () -> Unit, onCheckUpda
     Text(stringResource(R.string.about_source, "github.com/nindzyago/torrento-drive"), fontSize = Type.Caption, color = Palette.Muted)
     Text(stringResource(R.string.about_license), fontSize = Type.Caption, color = Palette.Muted)
 }
-
-internal fun torrServeLaunch(context: Context): Intent? = context.packageManager.run {
-    getLeanbackLaunchIntentForPackage(TORRSERVE) ?: getLaunchIntentForPackage(TORRSERVE)
-}
-
-/** Package of TorrServe, the Android app that runs TorrServer. */
-private const val TORRSERVE = "ru.yourok.torrserve"
-
-/** Where TorrServe comes from: the latest release's APK, or this one if GitHub can't be asked. */
-private const val TORRSERVE_REPO = "YouROK/TorrServe"
-private const val TORRSERVE_APK = "https://github.com/YouROK/TorrServe/releases/download/MatriX.143.Client/TorrServe_MatriX.143.Client.apk"
-
-/** Downloader (AFTVnews) code of [TORRSERVE_APK], for installing it by hand. */
-internal const val TORRSERVE_CODE = "7055456"

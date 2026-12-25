@@ -51,6 +51,15 @@ jobs:
         if: steps.version.outputs.new == 'true'
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;29.0.14206865" "cmake;3.31.6" > /dev/null
 
+      # the torrent engine, in Rust
+      - name: Build the engine
+        if: steps.version.outputs.new == 'true'
+        run: |
+          rustup target add armv7-linux-androideabi aarch64-linux-android
+          cargo install cargo-ndk --locked
+          (cd engine && cargo test --lib)
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865" tools/engine.sh
+
       - name: Restore the signing key
         if: steps.version.outputs.new == 'true'
         run: echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"

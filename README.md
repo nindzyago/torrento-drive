@@ -1,8 +1,8 @@
 # Torrento Drive
 
 A lightweight Android TV app for watching torrents from the couch: say or type a title, pick
-a release, and it starts playing — streamed through
-[TorrServer](https://github.com/YouROK/TorrServer), no full download first.
+a release, and it starts playing, with no full download first. The torrent engine is inside the
+app: nothing else to install or start.
 
 Built for the remote: D-pad navigation everywhere, voice search, a built-in player that goes on
 to the next episode by itself, and a "Continue watching" shelf.
@@ -13,51 +13,27 @@ to the next episode by itself, and a "Continue watching" shelf.
 
 ## Install on your TV
 
-It takes about five minutes and only the TV remote. You install two apps: **TorrServe** (the
-torrent engine) and **Torrento Drive** (this app), both with the free **Downloader** app.
+It takes a couple of minutes and only the TV remote. The free **Downloader** app brings
+Torrento Drive to the TV.
 
 ### 1. Install Downloader
 
 On the TV open Google Play (the Amazon Appstore on Fire TV), search for **Downloader**
 (by AFTVnews) and install it.
 
-### 2. Install TorrServe
+### 2. Install Torrento Drive
 
-1. Open Downloader. In the field *Enter a URL or Search Term* type the code **`7055456`** and
+1. Open Downloader. In the field *Enter a URL or Search Term* type the code **`6719325`** and
    press **Go**.
 2. The APK downloads. If Android asks whether Downloader may install apps, open the settings it
    offers, allow it, go back and press **Install**.
-3. On newer TVs Google Play Protect may say *"Unsafe app blocked — This app was built for an
-   older version of Android"*. That is about TorrServe's age, not a virus: open
-   **More details** and press **Install anyway**.
-
-### 3. Start the TorrServer inside TorrServe
-
-TorrServe is only a shell — the server itself has to be installed and started once. Without
-this step Torrento Drive will keep saying *"TorrServer is not running"*.
-
-1. Open **TorrServe**.
-2. In the menu on the left choose **Update**, then press **Install / Update server** and wait
-   a few seconds.
-3. Done when the address **localhost:8090** at the top left turns green and the server
-   version (*MatriX.…*) appears under it.
-4. Recommended: in TorrServe **Settings** turn on **Start Server on Boot**, so the server is
-   running after the TV restarts too.
-5. Press the remote's **Home** button — the server keeps running in the background.
-
-### 4. Install Torrento Drive
-
-1. Back in Downloader, type the code **`6719325`** and press **Go**, then **Install**.
-2. Open Torrento Drive from the TV's app list. Allow the microphone for voice search.
-3. That's it: press **Speak** and say a title, or type it. Rutor works right away; for
+3. Open Torrento Drive from the TV's app list. Allow the microphone for voice search.
+4. That's it: press **Speak** and say a title, or type it. Rutor works right away; for
    RuTracker open **Settings** (the gear at the top right) → **Trackers** and sign in on its
    own website.
 
-You can also install Torrento Drive first: if TorrServe isn't there, the home screen has an
-**Install TorrServe** button that downloads and installs it (then do step 3). If the server
-isn't running, the home screen says so:
-
-![TorrServer is not running](docs/screenshots/setup.jpg)
+Versions before 0.7 needed a second app, **TorrServe**. This app doesn't use it any more: if
+nothing else on your network does (the LG TV version still does), you can uninstall it.
 
 ### Updates
 
@@ -88,8 +64,9 @@ Or download `torrento-drive.apk` from
   category (movies, series, animation, documentary, sports, music).
 - **Voice search** from the remote: "find me Dune in 4K" searches for *Dune* in 2160p. Two
   search histories — what you typed and what you said.
-- **Streams instead of downloading.** The torrent is handed to TorrServer; a buffering screen
-  shows seeds, peers and speed and the video starts once the buffer is ready.
+- **Streams instead of downloading.** Only the part around the place you are watching is downloaded,
+  into a memory cache of 64 to 256 MB; nothing is written to the TV's storage. A buffering
+  screen shows seeds, peers and speed and the video starts once the buffer is ready.
 - **Built-in player** (Media3) with next-episode auto-play and resume where you stopped.
   Any external player can still be used.
 - **Release screen**: poster, plot, year, country, genre, director, cast, translation and quality
@@ -103,7 +80,7 @@ Or download `torrento-drive.apk` from
   browser with a D-pad mouse cursor; the app never sees your password, it only keeps the
   site's session cookies.
 - **Settings** behind the gear: connection, trackers (switch each on or off, sign in),
-  TorrServer status and install help, language, updates.
+  language, updates.
 - **Pluggable trackers, languages and connection methods** — see
   [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -123,22 +100,24 @@ trackers open and how, and offers:
   app) and changes how the start of each connection is sent, which helps where network filters
   recognize tracker sites by name.
 
-Only searching goes this way — tracker pages, `.torrent` files and posters. Video always streams
-straight from TorrServer.
+Only searching goes this way — tracker pages, `.torrent` files and posters. The torrent
+engine always connects to other peers directly.
 
 ## Requirements
 
 - An Android TV / Google TV device, Android 9 (API 28) or newer.
-- [TorrServe](https://github.com/YouROK/TorrServe) on the same device with its server running
-  (`127.0.0.1:8090`). While it isn't, the home screen explains how to install or start it.
 - For voice search: a remote with a microphone and Google speech recognition on the device.
 
 ## Build from source
 
 You need JDK 17 and the Android SDK (platform 37.2) with NDK 29.0.14206865 and CMake 3.31.6
-(they build byedpi; `sdkmanager "ndk;29.0.14206865" "cmake;3.31.6"`).
+(they build byedpi; `sdkmanager "ndk;29.0.14206865" "cmake;3.31.6"`). The torrent engine needs
+[Rust](https://rustup.rs) with `cargo install cargo-ndk` and
+`rustup target add armv7-linux-androideabi aarch64-linux-android`.
 
 ```bash
+(cd engine && cargo test --lib)
+tools/engine.sh
 ./gradlew testDebugUnitTest assembleDebug
 adb connect <tv-ip>:5555
 adb install -r app/build/outputs/apk/debug/app-debug.apk
@@ -146,6 +125,16 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 A debug build is signed with your local debug key, so it can't be installed over a release
 build from GitHub (or the other way round): uninstall one first.
+
+For the emulator build the engine with `tools/engine.sh x86_64` and add `-Pabis=x86_64` to the
+Gradle command. To try the engine on a computer, without Android:
+`cd engine && cargo run --release --example play -- "<magnet link or .torrent file>"`.
+
+### Test builds on the home network
+
+`tools/lan.sh` builds **Torrento Drive Test**, a separate app that lives beside the released one,
+and serves it from your computer. Open the address it prints in Downloader to install it. After
+that the app finds each next `tools/lan.sh` build by itself, the way it finds releases on GitHub.
 
 Handy for development — open the app with a query, without voice:
 
@@ -185,8 +174,9 @@ voice / keyboard ─► SearchQuery ─► every TrackerProvider.search() in par
                     pick a release ◄──┘
                          │ TrackerProvider.source(): magnet link or .torrent bytes
                          ▼
-                  TorrServer (127.0.0.1:8090) ── file list, stats, preload
-                         │ http://127.0.0.1:8090/stream/...
+                  engine/ (Rust, librqbit), in the app's process:
+                  peers ─► pieces around the player's position ─► memory cache
+                         │ http://127.0.0.1:<port>/<token>/...
                          ▼
                   built-in player (or an external one)
 ```
@@ -202,8 +192,8 @@ Notes from real devices:
 
 ## Disclaimer
 
-Torrento Drive is a search front-end and a client for a local TorrServer. It does not host,
-index or distribute any content. You are responsible for what you search for and play, and
+Torrento Drive is a search front-end and a BitTorrent client. It does not host or index any
+content. Like any BitTorrent client, while you watch it shares the parts it has with other peers. You are responsible for what you search for and play, and
 for complying with the laws of your country and the rules of the trackers you use.
 
 "Torrento Drive" is an independent hobby project, not affiliated with any film studio or
@@ -211,6 +201,7 @@ franchise.
 
 ## License
 
-[MIT](LICENSE). TorrServer and TorrServe are separate projects with their own licenses and
-are not bundled. [byedpi](https://github.com/hufrea/byedpi) (MIT, © hufrea) is included unchanged
+[MIT](LICENSE). The torrent engine is built on [librqbit](https://github.com/ikatson/rqbit)
+(Apache-2.0), included with small changes in `engine/vendor`.
+[byedpi](https://github.com/hufrea/byedpi) (MIT, © hufrea) is included unchanged
 in `app/src/main/cpp/byedpi`.

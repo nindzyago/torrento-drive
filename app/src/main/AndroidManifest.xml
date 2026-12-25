@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- warms up the remote's microphone before recognition, see VoiceWarmup -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- installs updates downloaded from GitHub releases, see Updates -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- keeps the torrent engine running while another app plays the film, see EngineService -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -20,8 +25,6 @@
             <data android:scheme="http" android:mimeType="video/*" />
         </intent>
         <package android:name="org.courville.nova" />
-        <!-- TorrServe: offered on the home screen while TorrServer isn't running -->
-        <package android:name="ru.yourok.torrserve" />
     </queries>
 
     <application
@@ -29,6 +32,7 @@
         android:icon="@drawable/ic_launcher"
         android:banner="@drawable/banner"
         android:networkSecurityConfig="@xml/network_security"
+        tools:replace="android:networkSecurityConfig"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
         <meta-data android:name="android.app.default_searchable" android:value=".MainActivity" />
@@ -53,5 +57,10 @@
             </intent-filter>
             <meta-data android:name="android.app.searchable" android:resource="@xml/searchable" />
         </activity>
+
+        <service
+            android:name=".engine.EngineService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
     </application>
 </manifest>

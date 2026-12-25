@@ -8,3 +8,8 @@ app/src/main/res/drawable-nodpi/backdrop.png
 keystore.properties
 *.jks
 *.keystore
+# the Rust engine: built by cargo, see README
+engine/target*/
+app/src/main/jniLibs/
+# test builds served on the home network by tools/lan.sh
+dist/

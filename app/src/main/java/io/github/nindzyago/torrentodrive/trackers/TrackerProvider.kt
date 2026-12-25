@@ -18,7 +18,7 @@ data class TorrentItem(
     val category: Category get() = Category.of(this)
 }
 
-/** What we hand to TorrServer: a (magnet) link or the contents of a .torrent file. */
+/** What we hand to the torrent engine: a (magnet) link or the contents of a .torrent file. */
 sealed interface TorrentSource {
     data class Link(val uri: String) : TorrentSource
     class File(val bytes: ByteArray) : TorrentSource

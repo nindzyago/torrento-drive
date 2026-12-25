@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0
+
+- The torrent engine is now inside the app. **TorrServe and TorrServer are no longer needed**:
+  nothing to install, start or keep running. The engine is written in Rust on top of librqbit.
+- Films stream through a memory cache (about 96 MB on a box with 2 GB, more on bigger ones);
+  nothing is written to the box's storage.
+- Peers can connect to the app from outside: it asks the router to open a port over UPnP while it
+  runs, as TorrServer did.
+- Releases opened before open again without the tracker, as they did with TorrServer. Those
+  TorrServer remembered from earlier versions are fetched from the tracker once more.
+- Another player (NOVA and so on) still works: the app keeps the engine running meanwhile.
+- The LG (webOS) version still uses TorrServer.
+
 ## 0.6.7
 
 - A release that TorrServer already has (one opened before, such as a series you are watching)
