@@ -18,6 +18,13 @@ jobs:
       # the NDK and CMake build byedpi, the native core of the ByeDPI connection method
       - name: Install the NDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;29.0.14206865" "cmake;3.31.6" > /dev/null
+      # the torrent engine, in Rust
+      - name: Build the engine
+        run: |
+          rustup target add armv7-linux-androideabi aarch64-linux-android
+          cargo install cargo-ndk --locked
+          (cd engine && cargo test --lib)
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865" tools/engine.sh
       - run: ./gradlew testDebugUnitTest assembleDebug
       - uses: actions/upload-artifact@v4
         with:

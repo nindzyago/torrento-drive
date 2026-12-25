@@ -80,15 +80,15 @@ import androidx.tv.material3.Text
 import io.github.nindzyago.torrentodrive.Progress
 import io.github.nindzyago.torrentodrive.ExternalPlayer
 import io.github.nindzyago.torrentodrive.R
-import io.github.nindzyago.torrentodrive.torrserver.TorrentFile
-import io.github.nindzyago.torrentodrive.torrserver.TorrentStats
+import io.github.nindzyago.torrentodrive.engine.TorrentFile
+import io.github.nindzyago.torrentodrive.engine.TorrentStats
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import java.util.Locale
 
 /** Show the "next episode" card this long before the end of an episode. */
 private const val NEXT_CARD_MS = 20_000L
-/** Start buffering the next episode in TorrServer this long before the end. */
+/** Start buffering the next episode this long before the end. */
 private const val PRELOAD_NEXT_MS = 120_000L
 private const val HIDE_CONTROLS_MS = 5_000L
 private const val SEEK_STEP_MS = 10_000L
@@ -240,7 +240,7 @@ internal fun PlayerScreen(
         }
     }
 
-    // warm up the next episode in TorrServer shortly before the end
+    // warm up the next episode shortly before the end
     val remaining = if (duration > 0) duration - position else Long.MAX_VALUE
     val nearEnd = remaining < PRELOAD_NEXT_MS
     LaunchedEffect(file, nearEnd) {

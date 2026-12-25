@@ -94,9 +94,9 @@ import io.github.nindzyago.torrentodrive.WatchProgress
 import io.github.nindzyago.torrentodrive.ApkInstaller
 import io.github.nindzyago.torrentodrive.Update
 import io.github.nindzyago.torrentodrive.Updates
-import io.github.nindzyago.torrentodrive.torrserver.TorrServerClient
-import io.github.nindzyago.torrentodrive.torrserver.TorrentFile
-import io.github.nindzyago.torrentodrive.torrserver.TorrentStats
+import io.github.nindzyago.torrentodrive.engine.TorrentEngine
+import io.github.nindzyago.torrentodrive.engine.TorrentFile
+import io.github.nindzyago.torrentodrive.engine.TorrentStats
 import io.github.nindzyago.torrentodrive.trackers.Category
 import io.github.nindzyago.torrentodrive.trackers.LoginRequired
 import io.github.nindzyago.torrentodrive.trackers.RutrackerWeb
@@ -130,8 +130,6 @@ private sealed interface Screen {
         val hash: String? = null,
         val files: List<TorrentFile>? = null,
         val error: String? = null,
-        /** The [error] is TorrServer not answering: offer to start or install TorrServe. */
-        val serverDown: Boolean = false,
         val stats: TorrentStats? = null,
         /** Poster from the torrent description. */
         val poster: String? = null,
@@ -144,7 +142,7 @@ private sealed interface Screen {
     data class Player(val from: Files, val file: TorrentFile) : Screen
 }
 
-/** Hash of the demo series (debug builds only): its files are plain URLs, no TorrServer involved. */
+/** Hash of the demo series (debug builds only): its files are plain URLs, no torrent involved. */
 private const val DEMO_HASH = "demo"
 
 @Composable
@@ -160,7 +158,7 @@ fun App(
     demoEpisodes: List<String>? = null,
 ) {
     val context = LocalContext.current
-    val server = remember { TorrServerClient() }
+    val engine = remember { TorrentEngine(context) }
     val trackers = remember { Trackers.all(rutracker) }
     val switches = remember { TrackerSwitches(context) }
     val history = remember { WatchHistory(context) }
@@ -173,8 +171,6 @@ fun App(
     var panelReturn by remember { mutableStateOf<PanelReturn?>(null) }
     val scope = rememberCoroutineScope()
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
-    var serverAlive by remember { mutableStateOf<Boolean?>(null) }
-    var serverVersion by remember { mutableStateOf<String?>(null) }
     val updates = remember { Updates(context.applicationContext) }
     var update by remember { mutableStateOf<UpdateState?>(null) }
     val challenge by rutracker.challenge
@@ -225,7 +221,7 @@ fun App(
     }
 
     fun streamUrl(hash: String, file: TorrentFile): Uri =
-        if (hash == DEMO_HASH) Uri.parse(file.path) else server.streamUrl(hash, file)
+        if (hash == DEMO_HASH) Uri.parse(file.path) else engine.streamUrl(hash, file)
 
     fun startPlayback(files: Screen.Files, file: TorrentFile) {
         if (files.hash == null || files.files == null) return
@@ -239,9 +235,9 @@ fun App(
         if (progress.get(from.item, file.index)?.resumable == true) return startPlayback(from, file)
         screen = Screen.Loading(from, file)
         scope.launch {
-            val preload = launch { runCatching { server.preload(hash, file) } }
+            val preload = launch { runCatching { engine.preload(hash, file) } }
             while (preload.isActive && (screen as? Screen.Loading)?.file == file) {
-                runCatching { server.stats(hash) }.getOrNull()?.let { st ->
+                runCatching { engine.stats(hash) }.getOrNull()?.let { st ->
                     (screen as? Screen.Loading)?.takeIf { it.file == file }?.let { screen = it.copy(stats = st) }
                 }
                 delay(1000)
@@ -272,11 +268,11 @@ fun App(
         }
         scope.launch {
             try {
-                // already in TorrServer (opened before): no need to ask the tracker again, which may be unreachable
-                val known = runCatching { server.findByTitle(item.title) }.getOrNull()
-                val hash = known ?: server.add(provider.source(item), item.title)
+                // opened before: no need to ask the tracker again, which may be unreachable
+                val known = runCatching { engine.findByTitle(item.title) }.getOrNull()
+                val hash = known ?: engine.add(provider.source(item), item.title)
                 update(files.copy(hash = hash))
-                val all = server.awaitFiles(hash) { st -> scope.launch { update(files.copy(stats = st)) } }
+                val all = engine.awaitFiles(hash) { st -> scope.launch { update(files.copy(stats = st)) } }
                 val videos = all.filter { it.isVideo }.sortedBy { it.path }
                 update(files.copy(files = videos))
                 // "Continue watching": the same episode if it isn't finished, otherwise the one after it
@@ -286,9 +282,7 @@ fun App(
                 // only "Continue watching" starts by itself; anything else waits on the Watch button
                 if (resumed != null && (screen as? Screen.Files)?.item == item) load(files, resumed)
             } catch (e: Exception) {
-                // a tracker that can't be reached is only TorrServer's fault if TorrServer is silent too
-                val serverDown = TorrServerClient.isUnreachable(e) || !server.isAlive()
-                update(files.copy(error = e.message ?: e.toString(), serverDown = serverDown))
+                update(files.copy(error = e.message ?: e.toString()))
             }
         }
     }
@@ -311,15 +305,6 @@ fun App(
     LaunchedEffect(Unit) {
         Connection.load(context)
         Connection.check(context, trackers)
-    }
-    // keep checking until TorrServer answers: the user may be installing or starting it right now
-    LaunchedEffect(Unit) {
-        while (true) {
-            serverVersion = server.version()
-            serverAlive = serverVersion != null
-            if (serverAlive == true) break
-            delay(3000)
-        }
     }
     // fetch posters one by one for older history entries that don't have one yet
     LaunchedEffect(Unit) {
@@ -384,8 +369,8 @@ fun App(
                       onEpisodeStarted = { f ->
                           if (hash != DEMO_HASH) history.add(WatchEntry(from.item, f.index, f.name, System.currentTimeMillis(), from.poster))
                       },
-                      preload = { f -> if (hash != DEMO_HASH) server.preload(hash, f) },
-                      stats = { if (hash != DEMO_HASH) server.stats(hash) else null },
+                      preload = { f -> if (hash != DEMO_HASH) engine.preload(hash, f) },
+                      stats = { if (hash != DEMO_HASH) engine.stats(hash) else null },
                       onExternal = { f -> playExternal(streamUrl(hash, f), f) },
                       onExit = { screen = from },
                   )
@@ -399,7 +384,6 @@ fun App(
               Box(Modifier.fillMaxSize().padding(horizontal = ScreenGutter, vertical = 28.dp)) {
                 when (val s = screen) {
                     Screen.Home -> HomeScreen(
-                        serverAlive = serverAlive,
                         update = update,
                         onUpdate = { installUpdate() },
                         signedIn = trackers.filter { it.requiresSignIn && it.isSignedIn }.map { it.name },
@@ -443,7 +427,6 @@ fun App(
                         trackers = trackers,
                         switches = switches,
                         sectionSwitches = sectionSwitches,
-                        serverVersion = serverVersion,
                         onSignOut = { t -> scope.launch { t.signOut() } },
                         update = update,
                         onUpdate = { installUpdate() },
@@ -451,7 +434,7 @@ fun App(
                     )
                     is Screen.Results -> ResultsScreen(s, onOpen = { open(s, it) })
                     is Screen.Files -> ReleaseScreen(
-                        Release(s.item, s.poster, s.details, s.files, s.error, s.stats, s.serverDown),
+                        Release(s.item, s.poster, s.details, s.files, s.error, s.stats),
                         watched = history.entries.firstOrNull { it.item.trackerId == s.item.trackerId && it.item.link == s.item.link },
                         progressOf = { progress.get(s.item, it.index) },
                         onPlay = { file -> load(s, file) },
@@ -506,7 +489,6 @@ fun App(
 
 @Composable
 private fun HomeScreen(
-    serverAlive: Boolean?,
     update: UpdateState?,
     onUpdate: () -> Unit,
     signedIn: List<String>,
@@ -525,52 +507,23 @@ private fun HomeScreen(
     onOpenShelf: (TorrentItem, PanelReturn) -> Unit,
 ) {
     val voiceFocus = remember { FocusRequester() }
-    val setupFocus = remember { FocusRequester() }
     val updateFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
     val fieldFocus = remember { FocusRequester() }
     var typed by remember { mutableStateOf("") }
     var voiceFocused by remember { mutableStateOf(false) }
-    var setupFocused by remember { mutableStateOf(false) }
-    // the open panel needs the room; the setup card comes back when focus leaves it
-    var panelOpen by remember { mutableStateOf(false) }
-    val setupShown = serverAlive == false && !panelOpen
-    // focus goes to the setup card's button as soon as the card is on screen
-    var wantSetupFocus by remember { mutableStateOf(false) }
     val restore = remember { panelReturn }
-    val serverAtStart = remember { serverAlive }
 
-    /** The home screen's initial focus: the setup card's button while TorrServer is missing, otherwise Speak. */
+    /** The home screen's initial focus: Speak. */
     fun focusHome() {
-        if (serverAlive == false) {
-            wantSetupFocus = true
-            // the card is hidden while the panel is open: leaving the panel brings it back
-            if (panelOpen) runCatching { voiceFocus.requestFocus() }
-        } else {
-            runCatching { voiceFocus.requestFocus() }
-        }
+        runCatching { voiceFocus.requestFocus() }
     }
 
     LaunchedEffect(Unit) {
         if (restore == null) focusHome() else onPanelReturnUsed()
     }
-    LaunchedEffect(setupShown, wantSetupFocus) {
-        if (setupShown && wantSetupFocus) {
-            runCatching { setupFocus.requestFocus() }
-            wantSetupFocus = false
-        }
-    }
-    LaunchedEffect(serverAlive) {
-        when {
-            // the first check found no TorrServer while focus still sits where the screen put it
-            serverAlive == false && serverAtStart == null && restore == null && voiceFocused -> focusHome()
-            // TorrServer came up: the card and its focused button are gone
-            serverAlive == true && setupFocused -> runCatching { voiceFocus.requestFocus() }
-        }
-    }
-    val homeFocused = if (serverAlive == false) setupFocused else voiceFocused
     // Back from anywhere else on the home screen returns to the initial state; Back on the initial element exits the app
-    BackHandler(enabled = backEnabled && !homeFocused) {
+    BackHandler(enabled = backEnabled && !voiceFocused) {
         typed = ""
         focusHome()
     }
@@ -600,14 +553,11 @@ private fun HomeScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Logo(36.dp)
                 Spacer(Modifier.weight(1f))
-                val (dot, label) = when (serverAlive) {
-                    null -> Palette.Muted to stringResource(R.string.server_checking)
-                    true -> Palette.Good to (listOf("TorrServer") + signedIn).joinToString(" · ")
-                    false -> Palette.Accent to stringResource(R.string.server_down)
+                if (signedIn.isNotEmpty()) {
+                    Box(Modifier.size(6.dp).background(Palette.Good, CircleShape))
+                    Spacer(Modifier.width(8.dp))
+                    Text(signedIn.joinToString(" · "), fontSize = Type.Caption, color = Palette.Muted)
                 }
-                Box(Modifier.size(6.dp).background(dot, CircleShape))
-                Spacer(Modifier.width(8.dp))
-                Text(label, fontSize = Type.Caption, color = Palette.Muted)
                 if (unreachable.isNotEmpty()) {
                     Spacer(Modifier.width(16.dp))
                     Box(Modifier.size(6.dp).background(Palette.Warn, CircleShape))
@@ -657,9 +607,6 @@ private fun HomeScreen(
                     RecentQueries(stringResource(R.string.recent_spoken), Icon.Mic, searches.voice) { pick(it, spoken = true) }
                 }
             }
-            if (setupShown && !keyboardOpen) {
-                ServerSetup(Modifier.focusRequester(setupFocus).onFocusChanged { setupFocused = it.isFocused })
-            }
             Spacer(Modifier.weight(1f))
             HomePanel(
                 shelfView = shelfView,
@@ -667,7 +614,6 @@ private fun HomeScreen(
                 onOpen = onOpenShelf,
                 continueEmpty = history.isEmpty(),
                 onRestoreFailed = { focusHome() },
-                onOpenChange = { panelOpen = it },
                 continueContent = { firstCard ->
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(top = 6.dp, bottom = 6.dp, start = 4.dp, end = ScreenGutter)) {
                         itemsIndexed(history, key = { _, e -> "${e.item.trackerId}:${e.item.link}" }) { i, e ->
@@ -701,54 +647,6 @@ private const val SEARCH_TIMEOUT = 45_000L
 
 /** A newer release found on GitHub and where its installation stands. */
 internal data class UpdateState(val update: Update, val busy: Boolean = false, val failed: Boolean = false)
-
-/**
- * Shown while TorrServer doesn't answer: how to install or start TorrServe.
- * [buttonModifier] goes on the card's button (the home screen's initial focus while the card is shown).
- */
-@Composable
-private fun ServerSetup(buttonModifier: Modifier) {
-    val context = LocalContext.current
-    var launch by remember { mutableStateOf(torrServeLaunch(context)) }
-    var buttonFocused by remember { mutableStateOf(false) }
-    val buttonFocus = remember { FocusRequester() }
-    // notice TorrServe being installed while the card is on screen
-    LaunchedEffect(Unit) {
-        while (launch == null) {
-            delay(2000)
-            val found = torrServeLaunch(context) ?: continue
-            // Install turns into Open: keep focus on the button if it was there
-            val hadFocus = buttonFocused
-            launch = found
-            if (hadFocus) {
-                withFrameNanos { }
-                runCatching { buttonFocus.requestFocus() }
-            }
-        }
-    }
-    val button = buttonModifier.focusRequester(buttonFocus).onFocusChanged { buttonFocused = it.isFocused }
-    Column(
-        Modifier
-            .padding(top = 24.dp)
-            .width(560.dp)
-            .background(Palette.Bg.copy(alpha = 0.82f), Radius.L)
-            .padding(20.dp),
-    ) {
-        Text(stringResource(R.string.server_setup_title), fontSize = Type.Body, fontWeight = FontWeight.Bold, color = Palette.Text)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(if (launch != null) R.string.server_setup_start else R.string.server_setup_install, TORRSERVE_CODE),
-            fontSize = Type.Caption, color = Palette.Muted, lineHeight = Type.CaptionLine,
-        )
-        Spacer(Modifier.height(16.dp))
-        val open = launch
-        if (open != null) {
-            TvButton(stringResource(R.string.open_torrserve), { context.startActivity(open) }, button, primary = true, large = true)
-        } else {
-            InstallTorrServeButton(reinstall = false, modifier = button, large = true)
-        }
-    }
-}
 
 /** A row of recent queries: label on the left, then suggestion buttons; pressing one puts it into the search field. */
 @Composable

@@ -52,8 +52,8 @@ import androidx.tv.material3.Text
 import io.github.nindzyago.torrentodrive.Progress
 import io.github.nindzyago.torrentodrive.R
 import io.github.nindzyago.torrentodrive.WatchEntry
-import io.github.nindzyago.torrentodrive.torrserver.TorrentFile
-import io.github.nindzyago.torrentodrive.torrserver.TorrentStats
+import io.github.nindzyago.torrentodrive.engine.TorrentFile
+import io.github.nindzyago.torrentodrive.engine.TorrentStats
 import io.github.nindzyago.torrentodrive.trackers.Fact
 import io.github.nindzyago.torrentodrive.trackers.TorrentDetails
 import io.github.nindzyago.torrentodrive.trackers.TorrentItem
@@ -66,8 +66,6 @@ internal class Release(
     val files: List<TorrentFile>?,
     val error: String?,
     val stats: TorrentStats?,
-    /** The [error] is TorrServer not answering. */
-    val serverDown: Boolean = false,
 )
 
 /**
@@ -90,17 +88,8 @@ internal fun ReleaseScreen(
     val watchFocus = remember { FocusRequester() }
     val list = rememberLazyListState()
     val context = LocalContext.current
-    var torrServe by remember { mutableStateOf(torrServeLaunch(context)) }
-    // notice TorrServe being installed while the panel is on screen
-    LaunchedEffect(r.serverDown, torrServe == null) {
-        while (r.serverDown && torrServe == null) {
-            kotlinx.coroutines.delay(2000)
-            torrServe = torrServeLaunch(context)
-        }
-    }
     // whatever stands in the Watch button's place (an error panel, Try again, Back) takes the focus over
     val state = when {
-        r.error != null && r.serverDown -> if (torrServe != null) "open-torrserve" else "install-torrserve"
         r.error != null -> "error"
         files != null && files.isEmpty() -> "no-video"
         else -> "watch"
@@ -168,7 +157,7 @@ internal fun ReleaseScreen(
             item(key = "watch") {
                 Column {
                     Spacer(Modifier.height(8.dp))
-                    WatchRow(r, watched, progressOf, onPlay, onRetry, onBack, torrServe, watchFocus)
+                    WatchRow(r, watched, progressOf, onPlay, onRetry, onBack, watchFocus)
                 }
             }
             if (files != null && files.isNotEmpty()) {
@@ -210,14 +199,9 @@ private fun WatchRow(
     onPlay: (TorrentFile) -> Unit,
     onRetry: () -> Unit,
     onBack: () -> Unit,
-    torrServe: Intent?,
     focus: FocusRequester,
 ) {
     val files = r.files
-    if (r.error != null && r.serverDown) {
-        ServerDownPanel(r.error, torrServe, onRetry, focus)
-        return
-    }
     // every dead end keeps a button, so focus always has somewhere to be
     if (r.error != null) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -251,43 +235,6 @@ private fun WatchRow(
         // one button for every state, so focus stays on it when the file list arrives
         TvButton(label, { file?.let(onPlay) }, Modifier.focusRequester(focus), primary = true, large = true, icon = if (file != null) Icon.Play else null)
         if (files == null) r.stats?.let { Text(stringResource(R.string.live_peers, pluralStringResource(R.plurals.connections_count, it.activePeers, it.activePeers), formatSpeed(it.speedBytes)), fontSize = Type.Caption, color = Palette.Muted) }
-    }
-}
-
-/**
- * In the Watch button's place while TorrServer doesn't answer: what is wrong, how to fix it, a button that opens
- * (or installs) TorrServe and Try again; the raw error stays below as one small line.
- */
-@Composable
-private fun ServerDownPanel(detail: String, torrServe: Intent?, onRetry: () -> Unit, focus: FocusRequester) {
-    val context = LocalContext.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(
-            Modifier
-                .background(Palette.Surface, Radius.L)
-                .border(1.dp, Palette.Line, Radius.L)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(8.dp).background(Palette.Accent, CircleShape))
-                Text(stringResource(R.string.server_down), fontSize = Type.Body, fontWeight = FontWeight.SemiBold, color = Palette.Text)
-            }
-            Text(
-                stringResource(if (torrServe != null) R.string.release_server_start else R.string.release_server_install),
-                fontSize = Type.Caption, lineHeight = Type.CaptionLine, color = Palette.Muted,
-            )
-            Spacer(Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(ButtonGap)) {
-                if (torrServe != null) {
-                    TvButton(stringResource(R.string.open_torrserve), { context.startActivity(torrServe) }, Modifier.focusRequester(focus), primary = true)
-                } else {
-                    InstallTorrServeButton(reinstall = false, modifier = Modifier.focusRequester(focus))
-                }
-                TvButton(stringResource(R.string.try_again), onRetry)
-            }
-        }
-        Text(detail, fontSize = Type.Caption, color = Palette.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

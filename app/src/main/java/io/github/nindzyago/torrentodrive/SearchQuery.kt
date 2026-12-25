@@ -33,10 +33,12 @@ data class SearchQuery(val text: String, val quality: String?) {
             "1080p" to listOf("1080p?"),
             "720p" to listOf("720p?"),
         )
+        /** Not \b: since Java 19 it knows only Latin letters. */
+        private const val letter = "[\\p{L}\\p{N}_]"
         private val qualities = qualityNames.map { (q, names) ->
             val all = names + Languages.collect { it.qualities[q].orEmpty() }
             val prepositions = alt(Languages.collect { it.qualityPrepositions })
-            q to Regex("\\b(($prepositions)\\s+)?(${alt(all)})\\b", RegexOption.IGNORE_CASE)
+            q to Regex("(?<!$letter)(($prepositions)\\s+)?(${alt(all)})(?!$letter)", RegexOption.IGNORE_CASE)
         }
 
         fun parse(phrase: String): SearchQuery {

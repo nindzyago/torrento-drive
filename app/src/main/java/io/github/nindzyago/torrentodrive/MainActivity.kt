@@ -14,7 +14,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import io.github.nindzyago.torrentodrive.lang.AppLanguage
-import io.github.nindzyago.torrentodrive.torrserver.TorrentFile
+import io.github.nindzyago.torrentodrive.engine.EngineService
+import io.github.nindzyago.torrentodrive.engine.TorrentFile
 import io.github.nindzyago.torrentodrive.trackers.RutrackerWeb
 import io.github.nindzyago.torrentodrive.ui.App
 import io.github.nindzyago.torrentodrive.ui.VoiceTuning
@@ -86,7 +87,13 @@ class MainActivity : ComponentActivity() {
         return q
     }
 
+    override fun onResume() {
+        super.onResume()
+        EngineService.stop(this)
+    }
+
     private fun playExternal(url: Uri, file: TorrentFile) {
+        EngineService.start(this) // the film comes from this process
         val intent = ExternalPlayer.intent(url, file.name)
         val nova = intent.clone() as Intent
         nova.setPackage(NOVA_PACKAGE)

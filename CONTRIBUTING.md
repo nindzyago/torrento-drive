@@ -28,7 +28,7 @@ Trackers live in `app/src/main/java/io/github/nindzyago/torrentodrive/trackers/`
    Run network calls on `Dispatchers.IO` with `Http.trackers` (OkHttp): it sets a browser
    User-Agent and follows the connection method chosen in settings. Jsoup is available for
    HTML.
-4. **`source(item)` (optional).** The default hands `item.link` to TorrServer as a magnet/URL.
+4. **`source(item)` (optional).** The default hands `item.link` to the torrent engine as a magnet/URL.
    Override it if the tracker gives `.torrent` files only — return `TorrentSource.File(bytes)`.
 5. **`details(item)` (optional).** What the release page says: poster, plot, year, genre,
    director, cast, translation… shown on the release screen. Turn the description into text

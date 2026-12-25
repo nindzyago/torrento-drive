@@ -12,7 +12,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 import org.json.JSONObject
 
-/** Downloads APKs from GitHub releases and installs them: our own updates and TorrServe. */
+/** Finds the APK of the latest version, downloads and installs it. */
 object ApkInstaller {
 
     private const val ACTION = "io.github.nindzyago.torrentodrive.INSTALL_STATUS"
@@ -31,6 +31,16 @@ object ApkInstaller {
                 .firstOrNull { it.getString("name").endsWith(".apk") }
                 ?.getString("browser_download_url") ?: return@runCatching null
             json.getString("tag_name").removePrefix("v") to apk
+        }.getOrNull()
+    }
+
+    /** The same for test builds, from a computer on the home network where tools/lan.sh serves them. */
+    suspend fun latestLocal(address: String): Pair<String, String>? = withContext(Dispatchers.IO) {
+        runCatching {
+            Http.client.newCall(Request.Builder().url("$address/latest.json").build()).execute().use { r ->
+                if (!r.isSuccessful) return@runCatching null
+                JSONObject(r.body.string()).let { it.getString("version") to "$address/${it.getString("apk")}" }
+            }
         }.getOrNull()
     }
 
