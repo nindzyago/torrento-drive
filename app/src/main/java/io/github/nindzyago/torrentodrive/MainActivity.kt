@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import io.github.nindzyago.torrentodrive.lang.AppLanguage
 import io.github.nindzyago.torrentodrive.engine.EngineService
 import io.github.nindzyago.torrentodrive.engine.TorrentFile
+import io.github.nindzyago.torrentodrive.metrics.Metrics
 import io.github.nindzyago.torrentodrive.playback.PlaybackLog
 import io.github.nindzyago.torrentodrive.trackers.RutrackerWeb
 import io.github.nindzyago.torrentodrive.ui.App
@@ -39,6 +40,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Metrics.start(this)
         PlaybackLog(this).catchCrashes()
         rutracker = RutrackerWeb(this)
         incomingQuery.value = queryFrom(intent)
@@ -94,6 +96,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         EngineService.stop(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        Metrics.send()
     }
 
     /** `adb shell dumpsys activity <package>/.MainActivity`: the playback log, readable in release builds too. */

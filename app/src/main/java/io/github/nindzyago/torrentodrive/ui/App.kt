@@ -94,7 +94,9 @@ import io.github.nindzyago.torrentodrive.WatchProgress
 import io.github.nindzyago.torrentodrive.ApkInstaller
 import io.github.nindzyago.torrentodrive.Update
 import io.github.nindzyago.torrentodrive.Updates
+import io.github.nindzyago.torrentodrive.engine.EngineException
 import io.github.nindzyago.torrentodrive.engine.TorrentEngine
+import io.github.nindzyago.torrentodrive.metrics.Metrics
 import io.github.nindzyago.torrentodrive.engine.TorrentFile
 import io.github.nindzyago.torrentodrive.engine.TorrentStats
 import io.github.nindzyago.torrentodrive.trackers.Category
@@ -110,6 +112,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+
+/** A tracker didn't answer a search in time. */
+private class TrackerSilent(message: String) : Exception(message)
 
 private sealed interface Screen {
     data object Home : Screen
@@ -192,12 +197,26 @@ fun App(
                     async {
                         // one tracker that doesn't answer must not hold back the others' results
                         t.name to runCatching {
-                            withTimeoutOrNull(SEARCH_TIMEOUT) { t.search(query.text) } ?: error(context.getString(R.string.tracker_silent))
+                            withTimeoutOrNull(SEARCH_TIMEOUT) { t.search(query.text) } ?: throw TrackerSilent(context.getString(R.string.tracker_silent))
+                        }.also { r ->
+                            val result = when (r.exceptionOrNull()) {
+                                null -> if (r.getOrThrow().isEmpty()) "empty" else "ok"
+                                is TrackerSilent -> "timeout"
+                                is LoginRequired -> "login"
+                                else -> "error"
+                            }
+                            Metrics.count("tracker", "id" to t.id, "result" to result)
                         }
                     }
                 }.awaitAll()
             }
             val items = found.flatMap { it.second.getOrDefault(emptyList()) }
+            val outcome = when {
+                items.any(query::matches) -> "found"
+                found.any { it.second.isSuccess } -> "empty"
+                else -> "failed"
+            }
+            Metrics.count("search", "source" to source.name.lowercase(), "result" to outcome)
             val notes = signInNotes + found.mapNotNull { (name, r) ->
                 r.exceptionOrNull()?.let { e ->
                     if (e is LoginRequired) context.getString(R.string.login_required, name)
@@ -214,6 +233,7 @@ fun App(
         val u = update ?: return
         if (u.busy) return
         update = u.copy(busy = true, failed = false)
+        Metrics.count("feature", "name" to "update")
         scope.launch {
             val ok = runCatching { updates.install(u.update) }.isSuccess
             update = u.copy(busy = false, failed = !ok)
@@ -259,6 +279,10 @@ fun App(
             files = next
         }
         val provider = trackers.first { it.id == item.trackerId }
+        fun opened(result: String) {
+            val source = if (from != null) "search" else if (resumeIndex != null) "history" else "shelf"
+            Metrics.count("open", "from" to source, "result" to result)
+        }
         // look up the poster while the torrent opens; from history, reuse the known one
         val known = history.entries.firstOrNull { it.item.trackerId == item.trackerId && it.item.link == item.link }?.poster
         if (known != null) update(files.copy(poster = known))
@@ -275,6 +299,7 @@ fun App(
                 val all = engine.awaitFiles(hash) { st -> scope.launch { update(files.copy(stats = st)) } }
                 val videos = all.filter { it.isVideo }.sortedBy { it.path }
                 update(files.copy(files = videos))
+                opened(if (videos.isEmpty()) "no_video" else "ok")
                 // "Continue watching": the same episode if it isn't finished, otherwise the one after it
                 val resumed = resumeIndex?.let { i -> videos.indexOfFirst { it.index == i } }?.takeIf { it >= 0 }?.let { i ->
                     if (progress.get(item, videos[i].index)?.finished == true) videos.getOrNull(i + 1) ?: videos[i] else videos[i]
@@ -282,6 +307,7 @@ fun App(
                 // only "Continue watching" starts by itself; anything else waits on the Watch button
                 if (resumed != null && (screen as? Screen.Files)?.item == item) load(files, resumed)
             } catch (e: Exception) {
+                if (e !is kotlinx.coroutines.CancellationException) opened(if (e is LoginRequired) "login" else if (e is EngineException) "engine" else "tracker")
                 update(files.copy(error = e.message ?: e.toString()))
             }
         }
@@ -296,6 +322,8 @@ fun App(
     // sections or trackers switched on in settings: fetch their shelves on the way back home
     var settingsVisited by remember { mutableStateOf(false) }
     LaunchedEffect(screen) {
+        if (screen == Screen.Settings) Metrics.count("feature", "name" to "settings")
+        if (screen == Screen.Listening) Metrics.count("feature", "name" to "voice")
         if (screen == Screen.Settings) settingsVisited = true
         else if (screen == Screen.Home && settingsVisited) {
             settingsVisited = false
@@ -305,6 +333,13 @@ fun App(
     LaunchedEffect(Unit) {
         Connection.load(context)
         Connection.check(context, trackers)
+        val open = trackers.count { Connection.reach[it.id]?.method != null }
+        Metrics.count(
+            "connection",
+            "method" to (Connection.active.value?.id ?: "none"),
+            "trackers" to if (open == trackers.size) "all" else if (open > 0) "some" else "none",
+        )
+        Metrics.send()
     }
     // fetch posters one by one for older history entries that don't have one yet
     LaunchedEffect(Unit) {
@@ -371,7 +406,10 @@ fun App(
                       },
                       preload = { f -> if (hash != DEMO_HASH) engine.preload(hash, f) },
                       stats = { if (hash != DEMO_HASH) engine.stats(hash) else null },
-                      onExternal = { f -> playExternal(streamUrl(hash, f), f) },
+                      onExternal = { f ->
+                          Metrics.count("feature", "name" to "external_player")
+                          playExternal(streamUrl(hash, f), f)
+                      },
                       onExit = { screen = from },
                   )
               } else {
@@ -447,6 +485,7 @@ fun App(
               }
               }
             }
+            if (Metrics.available && Metrics.allowed.value == null && screen == Screen.Home && !loginOpen && !challenge) MetricsNotice()
             if (loginOpen) {
                 Row(
                     Modifier

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torrento Drive · аналитика</title>
+<style>
+  :root { color-scheme: light; --page: #f6f6f5; --card: #fff; --text: #191919; --muted: #666; --line: #e4e4e2; --bar: #257de0; --bad: #dc3c3d; }
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme: dark; --page: #101010; --card: #191919; --text: #efefef; --muted: #9c9c9c; --line: #333; --bar: #338ced; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+  main { max-width: 1160px; margin: 0 auto; padding: 24px 20px 56px; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 16px; margin: 0; }
+  .hint { color: var(--muted); font-size: 13px; margin: 2px 0 14px; }
+  .ranges { display: flex; gap: 6px; }
+  button { font: inherit; font-size: 14px; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  button[aria-pressed=true] { border-color: var(--bar); box-shadow: inset 0 0 0 1px var(--bar); }
+  .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; grid-column: span 6; min-width: 0; }
+  section.wide { grid-column: span 12; }
+  section.tile { grid-column: span 3; }
+  .tile b { display: block; font-size: 32px; line-height: 1.2; font-weight: 650; }
+  .tile span { color: var(--muted); font-size: 13px; }
+  @media (max-width: 760px) { section { grid-column: span 12; } section.tile { grid-column: span 6; } }
+  .row { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr) 3.2em; gap: 10px; align-items: center; padding: 4px 0; }
+  .row .label { overflow-wrap: anywhere; }
+  .row .value { text-align: right; font-variant-numeric: tabular-nums; }
+  .bar { height: 14px; min-width: 2px; background: var(--bar); border-radius: 0 4px 4px 0; }
+  .bar.bad { background: var(--bad); }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; color: var(--muted); font-weight: 500; font-size: 13px; }
+  th, td { padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; padding: 7px 0 7px 12px; }
+  code { font-size: 12.5px; }
+  .chart { position: relative; }
+  svg { display: block; width: 100%; height: 190px; }
+  svg text { fill: var(--muted); font-size: 12px; }
+  svg .hit { fill: transparent; }
+  svg g:hover .hit { fill: var(--line); opacity: .5; }
+  .tip { position: absolute; top: 0; pointer-events: none; background: var(--text); color: var(--card); font-size: 13px; padding: 4px 8px; border-radius: 6px; white-space: nowrap; transform: translateX(-50%); }
+  .empty { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Torrento Drive · аналитика</h1><div class="ranges" id="ranges"></div></header>
+  <div class="grid" id="grid"><p class="empty">Загружаю…</p></div>
+</main>
+<script>
+const grid = document.getElementById('grid');
+const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
+const svgEl = (tag, attrs, ...children) => {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  e.append(...children);
+  return e;
+};
+const fmt = (n) => (n ?? 0).toLocaleString('ru-RU');
+const date = (iso) => new Date(iso + 'T00:00:00Z').toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const percent = (part, all) => (all ? Math.round((part / all) * 100) + '%' : '—');
+
+const WORDS = {
+  typed: 'с клавиатуры', voice: 'голосом', found: 'нашлось', empty: 'пусто', failed: 'ошибка',
+  start: 'сразу при запуске', playing: 'посреди просмотра', seek: 'после перемотки', audio_track: 'после смены аудиодорожки', subtitles: 'после смены субтитров', retry: 'после повтора',
+  search: 'из поиска', shelf: 'с полки', history: 'из «Продолжить»',
+};
+const FEATURES = { voice: 'Голосовой поиск', settings: 'Настройки', update: 'Обновление', external_player: 'Другой плеер', audio_track: 'Смена аудиодорожки', subtitles: 'Субтитры' };
+const TRACKERS = { rutracker: 'RuTracker', rutor: 'Rutor' };
+const METHODS = { direct: 'Напрямую', byedpi: 'ByeDPI', none: 'Не определён' };
+
+function card(title, hint, body, kind = '') {
+  grid.append(el('section', { className: kind }, el('h2', { textContent: title }), el('p', { className: 'hint', textContent: hint }), body));
+}
+const nothing = () => el('p', { className: 'empty', textContent: 'За этот срок ничего нет.' });
+
+function bars(list, bad) {
+  if (!list.length) return nothing();
+  const max = Math.max(...list.map(([, n]) => n), 1);
+  return el('div', {}, ...list.map(([label, n]) => {
+    const bar = el('div', { className: bad ? 'bar bad' : 'bar' });
+    bar.style.width = (n / max) * 100 + '%';
+    if (!n) bar.style.visibility = 'hidden';
+    return el('div', { className: 'row', title: `${label}: ${fmt(n)}` }, el('span', { className: 'label', textContent: label }), bar, el('span', { className: 'value', textContent: fmt(n) }));
+  }));
+}
+
+/** Columns whose names end with # hold numbers. */
+function table(columns, lines) {
+  if (!lines.length) return nothing();
+  const numeric = columns.map((c) => c.endsWith('#'));
+  const cell = (tag, value, i) => el(tag, { className: numeric[i] ? 'num' : '' }, value);
+  return el('div', { className: 'scroll' }, el('table', {},
+    el('thead', {}, el('tr', {}, ...columns.map((c, i) => cell('th', c.replace('#', ''), i)))),
+    el('tbody', {}, ...lines.map((line) => el('tr', {}, ...line.map((v, i) => cell('td', v, i)))))));
+}
+
+function columns(days, unit) {
+  const W = 1000, H = 190, top = 12, bottom = 24, left = 36;
+  const max = Math.max(...days.map((d) => d.n));
+  if (!max) return nothing();
+  const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 100000].find((s) => max / s <= 4);
+  const ceil = Math.ceil(max / step) * step;
+  const y = (n) => top + (H - top - bottom) * (1 - n / ceil);
+  const band = (W - left) / days.length;
+  const width = Math.min(24, Math.max(1, band - 2));
+  const chart = el('div', { className: 'chart' });
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': unit });
+  // the drawing is as wide as the card, so text keeps its shape
+  const labels = [];
+  for (let n = 0; n <= ceil; n += step) {
+    svg.append(svgEl('line', { x1: left, x2: W, y1: y(n), y2: y(n), stroke: 'var(--line)', 'vector-effect': 'non-scaling-stroke' }));
+    labels.push(['left:0', y(n) - 9, fmt(n)]);
+  }
+  days.forEach((d, i) => {
+    const x = left + band * i;
+    const bx = x + (band - width) / 2, r = Math.min(4, width / 2, y(0) - y(d.n));
+    const g = svgEl('g', {}, svgEl('rect', { class: 'hit', x, y: top, width: band, height: H - top - bottom }));
+    if (d.n) g.append(svgEl('path', { fill: 'var(--bar)', d: `M${bx} ${y(0)}V${y(d.n) + r}q0 ${-r} ${r} ${-r}h${width - 2 * r}q${r} 0 ${r} ${r}V${y(0)}Z` }));
+    g.addEventListener('mouseenter', () => {
+      chart.querySelector('.tip')?.remove();
+      const tip = el('div', { className: 'tip', textContent: `${date(d.day)}: ${fmt(d.n)}` });
+      tip.style.left = Math.min(94, Math.max(6, ((x + band / 2) / W) * 100)) + '%';
+      chart.append(tip);
+    });
+    svg.append(g);
+    const every = Math.ceil(days.length / 6);
+    if (i % every === 0) labels.push([`left:${(x / W) * 100}%`, H - 20, date(d.day)]);
+  });
+  chart.addEventListener('mouseleave', () => chart.querySelector('.tip')?.remove());
+  chart.append(svg, ...labels.map(([pos, at, value]) => el('span', { textContent: value, style: `position:absolute;${pos};top:${at}px;font-size:12px;color:var(--muted);pointer-events:none` })));
+  return chart;
+}
+
+function show(data) {
+  grid.replaceChildren();
+  const of = (name) => data.events.filter((e) => e.name === name);
+  const sum = (list) => list.reduce((s, e) => s + e.n, 0);
+  /** [[label, n]…], biggest first. */
+  const by = (list, key) => {
+    const m = new Map();
+    for (const e of list) m.set(key(e), (m.get(key(e)) ?? 0) + e.n);
+    return [...m].sort((a, b) => b[1] - a[1]);
+  };
+  const perDay = (name) => {
+    const m = new Map(data.daily.filter((d) => d.name === name).map((d) => [d.day, d.n]));
+    return Array.from({ length: data.days }, (_, i) => {
+      const day = new Date(Date.parse(data.from) + i * 86400000).toISOString().slice(0, 10);
+      return { day, n: m.get(day) ?? 0 };
+    });
+  };
+
+  for (const [n, label] of [[data.totals.installs, 'установок за всё время'], [data.totals.today, 'устройств сегодня'], [data.totals.week, 'устройств на этой неделе'], [data.totals.month, 'устройств в этом месяце']]) {
+    grid.append(el('section', { className: 'tile' }, el('b', { textContent: fmt(n) }), el('span', { textContent: label })));
+  }
+  card('Активные устройства по дням', 'Каждое устройство считается один раз в день (по UTC). Кто отключил статистику, здесь не виден.', columns(perDay('active_day'), 'Активные устройства по дням'), 'wide');
+  card('Новые установки по дням', 'Первый запуск с включённой статистикой. Переустановка считается заново.', columns(perDay('install'), 'Новые установки по дням'), 'wide');
+
+  card('Путь до просмотра', 'Сколько раз сделали каждый шаг. Раздачи открывают и без поиска: с полок и из «Продолжить».', bars([
+    ['Запуски', sum(of('launch'))], ['Поиски', sum(of('search'))], ['Открытые раздачи', sum(of('open').filter((e) => e.props.result === 'ok'))], ['Видео пошло', sum(of('play'))],
+  ]));
+  card('Сколько смотрят', 'Минут воспроизведения за один просмотр одного видео.', bars(['0-5', '5-30', '30-90', '90+'].map((b) => [b.replace('-', '–') + ' мин', sum(of('watched').filter((e) => e.props.minutes === b))])));
+
+  const plays = sum(of('play')), errors = of('play_error'), shown = errors.filter((e) => e.props.outcome === 'shown');
+  card('Когда падает плеер', `Просмотров: ${fmt(plays)}. Ошибку увидел зритель: ${fmt(sum(shown))}, плеер справился сам: ${fmt(sum(errors) - sum(shown))}, долгих ожиданий данных: ${fmt(sum(of('stall')))}.`, bars(by(errors, (e) => WORDS[e.props.after]), true));
+  const audio = by(of('play'), (e) => e.props.audio);
+  const audioErrors = new Map(by(errors, (e) => e.props.audio));
+  for (const name of audioErrors.keys()) if (!audio.some(([a]) => a === name)) audio.push([name, 0]);
+  card('Ошибки по формату звука', 'Если у одного формата ошибок на просмотр заметно больше, причина в нём.', table(['Звук', 'Просмотры#', 'Ошибки#', 'На 100 просмотров#'],
+    audio.map(([name, n]) => [name, fmt(n), fmt(audioErrors.get(name)), n ? String(Math.round(((audioErrors.get(name) ?? 0) / n) * 100)) : '—'])));
+  const code = (s) => el('code', { textContent: s });
+  card('Ошибки воспроизведения', 'Самые частые, до 30 строк.', table(['Ошибка', 'Причина', 'Когда', 'Итог', 'Видео', 'Звук', 'Файл', 'Версия', 'Раз#'],
+    errors.sort((a, b) => b.n - a.n).slice(0, 30).map((e) => [code(e.props.code.replace('ERROR_CODE_', '')), code(e.props.cause), WORDS[e.props.after], e.props.outcome === 'shown' ? 'увидел зритель' : 'справился сам', e.props.video, e.props.audio, e.props.container, e.version, fmt(e.n)])), 'wide');
+
+  card('Трекеры', 'Ответы на поиск.', table(['Трекер', 'Запросы#', 'Ответил#', 'Молчит#', 'Нужен вход#', 'Ошибка#'], by(of('tracker'), (e) => e.props.id).map(([id, n]) => {
+    const part = (...r) => percent(sum(of('tracker').filter((e) => e.props.id === id && r.includes(e.props.result))), n);
+    return [TRACKERS[id] ?? id, fmt(n), part('ok', 'empty'), part('timeout'), part('login'), part('error')];
+  })));
+  card('Подключение к трекерам', 'Какой способ сработал при запуске и все ли трекеры открылись.', table(['Способ', 'Запуски#', 'Все#', 'Часть#', 'Ни одного#'], by(of('connection'), (e) => e.props.method).map(([m, n]) => {
+    const part = (r) => percent(sum(of('connection').filter((e) => e.props.method === m && e.props.trackers === r)), n);
+    return [METHODS[m] ?? m, fmt(n), part('all'), part('some'), part('none')];
+  })));
+  card('Поиск', 'Как ищут и чем кончается. Сами запросы не собираются.', bars(by(of('search'), (e) => `${WORDS[e.props.source]}: ${WORDS[e.props.result]}`)));
+  card('Функции', 'Сколько раз пользовались.', bars(by(of('feature'), (e) => FEATURES[e.props.name])));
+  const failed = { no_video: 'нет видео', login: 'нужен вход', engine: 'торрент-движок', tracker: 'трекер' };
+  card('Не открылись раздачи', 'Откуда открывали и что помешало.', bars(by(of('open').filter((e) => e.props.result !== 'ok'), (e) => `${WORDS[e.props.from]}: ${failed[e.props.result]}`), true));
+  card('Версии', 'Дни активности устройств на каждой версии.', bars(by(of('active_day'), (e) => e.version)));
+  card('Падения приложения', 'Тип ошибки и строка кода.', table(['Ошибка', 'Место', 'Версия', 'Раз#'], of('crash').sort((a, b) => b.n - a.n).slice(0, 30).map((e) => [code(e.props.error), code(e.props.place), e.version, fmt(e.n)])), 'wide');
+}
+
+async function load(days) {
+  for (const b of document.querySelectorAll('#ranges button')) b.setAttribute('aria-pressed', b.dataset.days === String(days));
+  try {
+    const r = await fetch('/data?days=' + days);
+    if (!r.ok) throw new Error(r.status);
+    show(await r.json());
+  } catch (e) {
+    grid.replaceChildren(el('p', { className: 'empty', textContent: `Не удалось загрузить данные (${e.message}). Обнови страницу.` }));
+  }
+}
+for (const [days, label] of [[7, '7 дней'], [30, '30 дней'], [90, '90 дней'], [365, 'Год']]) {
+  const b = el('button', { textContent: label, onclick: () => load(days) });
+  b.dataset.days = days;
+  document.getElementById('ranges').append(b);
+}
+load(30);
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "version": "0.8.0",
+  "events": [
+    { "name": "install", "props": {}, "n": 1 },
+    { "name": "active_day", "props": {}, "n": 1 },
+    { "name": "launch", "props": {}, "n": 1 },
+    { "name": "search", "props": { "source": "voice", "result": "found" }, "n": 2 },
+    { "name": "tracker", "props": { "id": "rutracker", "result": "timeout" }, "n": 1 },
+    { "name": "open", "props": { "from": "search", "result": "ok" }, "n": 1 },
+    { "name": "play", "props": { "container": "mkv", "video": "hevc", "audio": "ac3" }, "n": 1 },
+    { "name": "play_error", "props": { "container": "mkv", "video": "hevc", "audio": "ac3", "code": "ERROR_CODE_DECODING_FAILED", "cause": "IllegalStateException", "after": "seek", "outcome": "retried" }, "n": 1 },
+    { "name": "watched", "props": { "minutes": "0-5" }, "n": 1 },
+    { "name": "stall", "props": {}, "n": 1 },
+    { "name": "feature", "props": { "name": "audio_track" }, "n": 3 },
+    { "name": "connection", "props": { "method": "byedpi", "trackers": "all" }, "n": 1 },
+    { "name": "crash", "props": { "error": "IOException", "place": "App.kt:120" }, "n": 1 }
+  ]
+}

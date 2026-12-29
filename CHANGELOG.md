@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0
+
+- Anonymous statistics: how many devices use the app, which features, which errors (player errors with the video and audio
+  format and what was done just before). No identifiers, queries or titles; the app asks first and **Settings → About** has a
+  switch. See [PRIVACY.md](PRIVACY.md).
+
 ## 0.7.1
 
 - Player: a film no longer stops with "timeout" when a part of it is slow to come. The player waits

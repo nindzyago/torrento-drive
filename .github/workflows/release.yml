@@ -71,6 +71,8 @@ jobs:
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          # the counters' server, see analytics/README.md; a fork has none unless it names its own
+          METRICS_URL: ${{ vars.METRICS_URL || (github.repository == 'nindzyago/torrento-drive' && 'https://torrento-drive-analytics.mike-antipiev.workers.dev/count') || '' }}
         run: |
           ./gradlew assembleRelease
           cp app/build/outputs/apk/release/app-release.apk torrento-drive.apk

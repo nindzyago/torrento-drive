@@ -16,10 +16,13 @@ android {
         applicationId = "io.github.nindzyago.torrentodrive"
         minSdk = 28
         targetSdk = 36
-        versionCode = 20
-        versionName = "0.7.1"
+        versionCode = 21
+        versionName = "0.8.0"
         // where a test build looks for its updates; empty: GitHub releases
         buildConfigField("String", "LOCAL_UPDATES", "\"\"")
+        // where anonymous usage counters go (analytics/, PRIVACY.md); empty, as in every build but the releases: no counters
+        val metricsUrl = findProperty("metricsUrl") as String? ?: System.getenv("METRICS_URL")
+        buildConfigField("String", "METRICS_URL", "\"${metricsUrl.orEmpty()}\"")
         // the engine in engine/ is built for the processors TV boxes have; see README for the emulator
         ndk.abiFilters += (findProperty("abis") as String? ?: "arm64-v8a,armeabi-v7a").split(",")
     }

@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
+import android.os.SystemClock
 import android.view.KeyEvent as AndroidKey
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
@@ -91,6 +92,8 @@ import io.github.nindzyago.torrentodrive.ExternalPlayer
 import io.github.nindzyago.torrentodrive.R
 import io.github.nindzyago.torrentodrive.engine.TorrentFile
 import io.github.nindzyago.torrentodrive.engine.TorrentStats
+import io.github.nindzyago.torrentodrive.metrics.Metrics
+import io.github.nindzyago.torrentodrive.metrics.PlaybackWatch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -193,6 +196,13 @@ internal fun PlayerScreen(
     /** OK brought up the overlay: its key-up must not reach the play button that now has focus. */
     var swallowOkUp by remember { mutableStateOf(false) }
 
+    val watch = remember { PlaybackWatch(SystemClock::elapsedRealtime, Metrics::count) }
+    fun formats() = PlaybackWatch.Formats(
+        container = file.name.substringAfterLast('.', "").lowercase(),
+        video = codec(player.currentTracks, C.TRACK_TYPE_VIDEO),
+        audio = codec(player.currentTracks, C.TRACK_TYPE_AUDIO),
+    )
+
     fun save() {
         val dur = player.duration
         if (dur > 0 && dur != C.TIME_UNSET) onProgress(file, Progress(player.currentPosition.coerceAtMost(dur), dur))
@@ -207,6 +217,7 @@ internal fun PlayerScreen(
 
     fun switchTo(target: TorrentFile) {
         save()
+        watch.end()
         file = target
     }
 
@@ -214,10 +225,12 @@ internal fun PlayerScreen(
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
+                watch.playing(isPlaying)
             }
             override fun onPlaybackStateChanged(state: Int) {
                 buffering = state == Player.STATE_BUFFERING
                 ended = state == Player.STATE_ENDED
+                if (state == Player.STATE_READY) watch.ready(formats())
             }
             override fun onTracksChanged(t: Tracks) {
                 tracks = t
@@ -231,11 +244,13 @@ internal fun PlayerScreen(
                     listOf(outcome) + PlaybackLog.causes(e),
                 )
                 if (step != null) retry = step else error = e.cause?.message ?: e.errorCodeName
+                watch.error(e.errorCodeName, e.cause, formats(), shown = step == null)
             }
         }
         player.addListener(listener)
         onDispose {
             save()
+            watch.end()
             player.removeListener(listener)
             player.release()
         }
@@ -255,6 +270,7 @@ internal fun PlayerScreen(
     LaunchedEffect(waiting, file) {
         if (!waiting) return@LaunchedEffect
         delay(LONG_WAIT_MS)
+        Metrics.count("stall")
         note(LogKind.Stall, "no data for ${LONG_WAIT_MS / 1000} s", emptyList())
     }
 
@@ -351,6 +367,7 @@ internal fun PlayerScreen(
     BackHandler { back() }
 
     fun seekBy(ms: Long) {
+        watch.did("seek")
         player.seekTo((player.currentPosition + ms).coerceIn(0L, (duration - 1000).coerceAtLeast(0L)))
         position = player.currentPosition
         lastAction = "seek by ${ms / 1000} s" to System.currentTimeMillis()
@@ -451,6 +468,9 @@ internal fun PlayerScreen(
                 onPick = { type, option ->
                     val what = if (type == C.TRACK_TYPE_AUDIO) "sound" else "subtitles"
                     lastAction = "$what: ${option?.label ?: "off"}" to System.currentTimeMillis()
+                    val name = if (type == C.TRACK_TYPE_AUDIO) "audio_track" else "subtitles"
+                    watch.did(name)
+                    Metrics.count("feature", "name" to name)
                     selectTrack(player, type, option)
                 },
                 modifier = Modifier.align(Alignment.CenterEnd),
@@ -475,7 +495,7 @@ internal fun PlayerScreen(
                 errorFocus,
                 onExternal = if (hasExternal) { { save(); onExternal(file) } } else null,
                 // after an error the player is idle; prepare() tries the same file again from where it stopped
-                onRetry = { save(); error = null; recovery.reset(); player.prepare(); player.play() },
+                onRetry = { save(); watch.did("retry"); error = null; recovery.reset(); player.prepare(); player.play() },
                 onBack = onExit,
                 modifier = Modifier.align(Alignment.Center),
             )
@@ -718,6 +738,13 @@ private fun trackOptions(tracks: Tracks, type: Int): List<TrackOption> {
             TrackOption(g, i, label, g.isTrackSelected(i))
         }
     }
+}
+
+/** The short name of the format of the track in use, such as "hevc" or "ac3", for [Metrics]. */
+private fun codec(tracks: Tracks, type: Int): String {
+    val group = tracks.groups.firstOrNull { it.type == type && it.isSelected } ?: return "none"
+    val track = (0 until group.length).firstOrNull(group::isTrackSelected) ?: return "none"
+    return group.getTrackFormat(track).sampleMimeType.orEmpty().substringAfter('/')
 }
 
 /** Plays [option] of the tracks of [type]; null turns that type off (subtitles). */
