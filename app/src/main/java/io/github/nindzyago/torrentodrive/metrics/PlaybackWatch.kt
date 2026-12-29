@@ -36,10 +36,11 @@ internal class PlaybackWatch(
         playingSince = if (on) now else null
     }
 
-    fun error(code: String, cause: Throwable?, formats: Formats) {
+    /** [shown]: the viewer got the error on the screen; otherwise the player tries again by itself. */
+    fun error(code: String, cause: Throwable?, formats: Formats, shown: Boolean) {
         val after = if (started && clock() - actionAt > ACTION_MS) "playing" else action
         val root = cause?.let { c -> generateSequence(c) { it.cause }.take(10).last() }
-        count(Event("play_error", formats.props() + mapOf("code" to word(code), "cause" to word(root?.javaClass?.simpleName), "after" to after)))
+        count(Event("play_error", formats.props() + mapOf("code" to word(code), "cause" to word(root?.javaClass?.simpleName), "after" to after, "outcome" to if (shown) "shown" else "retried")))
     }
 
     /** The video was closed or another one replaces it. */

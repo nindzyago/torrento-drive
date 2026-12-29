@@ -13,7 +13,8 @@ counters off, and **Settings → About** changes the choice at any time.
 - launches, searches (typed or spoken; found, nothing found or failed), releases opened or failed to open;
 - which tracker answered, timed out or failed, and which connection method worked;
 - videos started, roughly how long they played (0–5, 5–30, 30–90, 90+ minutes), and player errors: the error's code, the
-  video, audio and file format, and what was done just before (seek, change of audio track);
+  video, audio and file format, what was done just before (seek, change of audio
+  track) and whether the player went on by itself; long waits for data;
 - use of voice search, settings, updates, another player, audio tracks and subtitles;
 - crashes: the kind of error and the line of the app's code.
 
@@ -40,7 +41,7 @@ Questions: [open an issue](https://github.com/nindzyago/torrento-drive/issues).
 - запуски, поиски (с клавиатуры или голосом; нашлось, не нашлось, ошибка), открытые и не открывшиеся раздачи;
 - какой трекер ответил, промолчал или выдал ошибку и какой способ подключения сработал;
 - запущенные видео, примерное время просмотра (0–5, 5–30, 30–90, 90+ минут) и ошибки плеера: код ошибки, формат видео, звука
-  и файла и что было сделано перед этим (перемотка, смена дорожки);
+  и файла что было сделано перед этим (перемотка, смена дорожки) и справился ли плеер сам; долгие ожидания данных;
 - использование голосового поиска, настроек, обновления, другого плеера, аудиодорожек и субтитров;
 - падения: тип ошибки и строка кода приложения.
 

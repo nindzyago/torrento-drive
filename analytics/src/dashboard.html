@@ -165,16 +165,16 @@ function show(data) {
   ]));
   card('Сколько смотрят', 'Минут воспроизведения за один просмотр одного видео.', bars(['0-5', '5-30', '30-90', '90+'].map((b) => [b.replace('-', '–') + ' мин', sum(of('watched').filter((e) => e.props.minutes === b))])));
 
-  const plays = sum(of('play')), errors = of('play_error');
-  card('Когда падает плеер', `Ошибок: ${fmt(sum(errors))}, просмотров: ${fmt(plays)}. На 100 просмотров ошибок: ${plays ? Math.round((sum(errors) / plays) * 100) : '—'}.`, bars(by(errors, (e) => WORDS[e.props.after]), true));
+  const plays = sum(of('play')), errors = of('play_error'), shown = errors.filter((e) => e.props.outcome === 'shown');
+  card('Когда падает плеер', `Просмотров: ${fmt(plays)}. Ошибку увидел зритель: ${fmt(sum(shown))}, плеер справился сам: ${fmt(sum(errors) - sum(shown))}, долгих ожиданий данных: ${fmt(sum(of('stall')))}.`, bars(by(errors, (e) => WORDS[e.props.after]), true));
   const audio = by(of('play'), (e) => e.props.audio);
   const audioErrors = new Map(by(errors, (e) => e.props.audio));
   for (const name of audioErrors.keys()) if (!audio.some(([a]) => a === name)) audio.push([name, 0]);
   card('Ошибки по формату звука', 'Если у одного формата ошибок на просмотр заметно больше, причина в нём.', table(['Звук', 'Просмотры#', 'Ошибки#', 'На 100 просмотров#'],
     audio.map(([name, n]) => [name, fmt(n), fmt(audioErrors.get(name)), n ? String(Math.round(((audioErrors.get(name) ?? 0) / n) * 100)) : '—'])));
   const code = (s) => el('code', { textContent: s });
-  card('Ошибки воспроизведения', 'Самые частые, до 30 строк.', table(['Ошибка', 'Причина', 'Когда', 'Видео', 'Звук', 'Файл', 'Версия', 'Раз#'],
-    errors.sort((a, b) => b.n - a.n).slice(0, 30).map((e) => [code(e.props.code.replace('ERROR_CODE_', '')), code(e.props.cause), WORDS[e.props.after], e.props.video, e.props.audio, e.props.container, e.version, fmt(e.n)])), 'wide');
+  card('Ошибки воспроизведения', 'Самые частые, до 30 строк.', table(['Ошибка', 'Причина', 'Когда', 'Итог', 'Видео', 'Звук', 'Файл', 'Версия', 'Раз#'],
+    errors.sort((a, b) => b.n - a.n).slice(0, 30).map((e) => [code(e.props.code.replace('ERROR_CODE_', '')), code(e.props.cause), WORDS[e.props.after], e.props.outcome === 'shown' ? 'увидел зритель' : 'справился сам', e.props.video, e.props.audio, e.props.container, e.version, fmt(e.n)])), 'wide');
 
   card('Трекеры', 'Ответы на поиск.', table(['Трекер', 'Запросы#', 'Ответил#', 'Молчит#', 'Нужен вход#', 'Ошибка#'], by(of('tracker'), (e) => e.props.id).map(([id, n]) => {
     const part = (...r) => percent(sum(of('tracker').filter((e) => e.props.id === id && r.includes(e.props.result))), n);

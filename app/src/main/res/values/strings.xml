@@ -221,4 +221,12 @@
     <string name="metrics_what">Sent: counters of launches, searches, features and errors, and the video format on errors. Never sent: what you search for or watch, titles, accounts, any device identifier.</string>
     <string name="metrics_ok">OK</string>
     <string name="metrics_off">Don\'t send</string>
+    <string name="settings_log">Playback log</string>
+    <string name="log_hint">Errors and long waits during playback. Kept only on this device. Press OK on an entry for details.</string>
+    <string name="log_empty">No playback problems so far. Errors and long waits will show up here.</string>
+    <string name="log_retried">tried again by itself</string>
+    <string name="log_failed">error</string>
+    <string name="log_stall">waited for data</string>
+    <string name="log_crash">app crashed</string>
+    <string name="log_clear">Clear the log</string>
 </resources>

@@ -234,4 +234,12 @@
     <string name="metrics_what">Отправляются: счётчики запусков, поисков, функций и ошибок, а при ошибке ещё формат видео. Не отправляются: что ты ищешь и смотришь, названия, аккаунты и любые идентификаторы устройства.</string>
     <string name="metrics_ok">Хорошо</string>
     <string name="metrics_off">Не отправлять</string>
+    <string name="settings_log">Журнал ошибок</string>
+    <string name="log_hint">Ошибки и долгие ожидания при воспроизведении. Хранится только на этом устройстве. OK на записи покажет подробности.</string>
+    <string name="log_empty">Проблем с воспроизведением пока не было. Ошибки и долгие ожидания появятся здесь.</string>
+    <string name="log_retried">повторил сам</string>
+    <string name="log_failed">ошибка</string>
+    <string name="log_stall">ждал данные</string>
+    <string name="log_crash">сбой приложения</string>
+    <string name="log_clear">Очистить журнал</string>
 </resources>

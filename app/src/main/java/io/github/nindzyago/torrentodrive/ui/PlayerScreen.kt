@@ -1,7 +1,9 @@
 package io.github.nindzyago.torrentodrive.ui
 
+import android.app.ActivityManager
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.SystemClock
 import android.view.KeyEvent as AndroidKey
@@ -59,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -78,6 +81,12 @@ import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Text
+import io.github.nindzyago.torrentodrive.BuildConfig
+import io.github.nindzyago.torrentodrive.playback.LogEntry
+import io.github.nindzyago.torrentodrive.playback.LogKind
+import io.github.nindzyago.torrentodrive.playback.PatientLoading
+import io.github.nindzyago.torrentodrive.playback.PlaybackLog
+import io.github.nindzyago.torrentodrive.playback.Recovery
 import io.github.nindzyago.torrentodrive.Progress
 import io.github.nindzyago.torrentodrive.ExternalPlayer
 import io.github.nindzyago.torrentodrive.R
@@ -85,8 +94,11 @@ import io.github.nindzyago.torrentodrive.engine.TorrentFile
 import io.github.nindzyago.torrentodrive.engine.TorrentStats
 import io.github.nindzyago.torrentodrive.metrics.Metrics
 import io.github.nindzyago.torrentodrive.metrics.PlaybackWatch
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 /** Show the "next episode" card this long before the end of an episode. */
@@ -95,6 +107,8 @@ private const val NEXT_CARD_MS = 20_000L
 private const val PRELOAD_NEXT_MS = 120_000L
 private const val HIDE_CONTROLS_MS = 5_000L
 private const val SEEK_STEP_MS = 10_000L
+/** Waiting for data longer than this goes to the log. */
+private const val LONG_WAIT_MS = 15_000L
 
 /**
  * Renderers with FFmpeg in front for sound only: it decodes every common audio format the same way on any box.
@@ -143,7 +157,7 @@ internal fun PlayerScreen(
         // audio goes through FFmpeg first: TV boxes often lack (or only pretend to have) decoders for AC3, E-AC3, DTS
         // and TrueHD, the usual sound of torrent releases, and play those tracks silently
         val renderers = FfmpegAudioFirst(context).setEnableDecoderFallback(true)
-        ExoPlayer.Builder(context, renderers).setSeekBackIncrementMs(SEEK_STEP_MS).setSeekForwardIncrementMs(SEEK_STEP_MS).build()
+        ExoPlayer.Builder(context, renderers, PatientLoading.sources(context)).setSeekBackIncrementMs(SEEK_STEP_MS).setSeekForwardIncrementMs(SEEK_STEP_MS).build()
     }
 
     var file by remember { mutableStateOf(start) }
@@ -169,6 +183,14 @@ internal fun PlayerScreen(
     var nextDismissed by remember { mutableStateOf(false) }
     /** The audio and subtitles panel is open (it keeps the overlay on screen). */
     var tracksOpen by remember { mutableStateOf(false) }
+    val log = remember { PlaybackLog(context) }
+    val recovery = remember { Recovery() }
+    /** Outlives the screen: an entry written on the way out must still reach the file. */
+    val scope = remember { CoroutineScope(Dispatchers.IO) }
+    /** The next attempt after an error, already on its way. */
+    var retry by remember { mutableStateOf<Recovery.Step?>(null) }
+    /** What the viewer did last: errors often follow a change of track or a seek. */
+    var lastAction by remember { mutableStateOf("start" to System.currentTimeMillis()) }
     /** The panel was just closed: focus goes back to the button that opened it. */
     var backToTracks by remember { mutableStateOf(false) }
     /** OK brought up the overlay: its key-up must not reach the play button that now has focus. */
@@ -184,6 +206,13 @@ internal fun PlayerScreen(
     fun save() {
         val dur = player.duration
         if (dur > 0 && dur != C.TIME_UNSET) onProgress(file, Progress(player.currentPosition.coerceAtMost(dur), dur))
+    }
+
+    fun note(kind: LogKind, summary: String, details: List<String>) {
+        val at = player.currentPosition
+        val state = playbackState(context, player, lastAction, torrentStats)
+        val film = listOf(title, file.name).distinct().joinToString(" · ")
+        scope.launch { log.add(LogEntry(System.currentTimeMillis(), kind, film, at, summary, details + state)) }
     }
 
     fun switchTo(target: TorrentFile) {
@@ -207,8 +236,15 @@ internal fun PlayerScreen(
                 tracks = t
             }
             override fun onPlayerError(e: PlaybackException) {
-                error = e.cause?.message ?: e.errorCodeName
-                watch.error(e.errorCodeName, e.cause, formats())
+                val step = recovery.next(e.errorCode, player.currentPosition)
+                val outcome = if (step == null) "gave up" else "trying again, skipping ${step.skipMs / 1000} s"
+                note(
+                    if (step == null) LogKind.Failed else LogKind.Retried,
+                    "${e.errorCodeName.removePrefix("ERROR_CODE_")} · ${PlaybackLog.summary(e)}",
+                    listOf(outcome) + PlaybackLog.causes(e),
+                )
+                if (step != null) retry = step else error = e.cause?.message ?: e.errorCodeName
+                watch.error(e.errorCodeName, e.cause, formats(), shown = step == null)
             }
         }
         player.addListener(listener)
@@ -220,9 +256,29 @@ internal fun PlayerScreen(
         }
     }
 
+    // after an error the player is idle; prepare() goes on from where it stopped
+    LaunchedEffect(retry) {
+        val step = retry ?: return@LaunchedEffect
+        delay(step.delayMs)
+        if (step.skipMs > 0) player.seekTo(player.currentPosition + step.skipMs)
+        player.prepare()
+        retry = null
+    }
+
+    // a long wait for data goes to the log too: it is not an error, but the viewer sees the film stop
+    val waiting = buffering && error == null && retry == null
+    LaunchedEffect(waiting, file) {
+        if (!waiting) return@LaunchedEffect
+        delay(LONG_WAIT_MS)
+        Metrics.count("stall")
+        note(LogKind.Stall, "no data for ${LONG_WAIT_MS / 1000} s", emptyList())
+    }
+
     // a new episode: load it, continue from the saved position, show the overlay for a moment
     LaunchedEffect(file) {
         error = null
+        retry = null
+        recovery.reset()
         ended = false
         nextDismissed = false
         val saved = savedProgress(file)?.takeIf { it.resumable }
@@ -314,6 +370,7 @@ internal fun PlayerScreen(
         watch.did("seek")
         player.seekTo((player.currentPosition + ms).coerceIn(0L, (duration - 1000).coerceAtLeast(0L)))
         position = player.currentPosition
+        lastAction = "seek by ${ms / 1000} s" to System.currentTimeMillis()
     }
 
     fun togglePlay() {
@@ -374,7 +431,7 @@ internal fun PlayerScreen(
             modifier = Modifier.fillMaxSize(),
         )
 
-        if (buffering && error == null) BufferingBadge(torrentStats, Modifier.align(Alignment.Center))
+        if ((buffering || retry != null) && error == null) BufferingBadge(torrentStats, Modifier.align(Alignment.Center))
 
         AnimatedVisibility(controls && error == null, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             Overlay(
@@ -409,9 +466,11 @@ internal fun PlayerScreen(
                 subsOff = C.TRACK_TYPE_TEXT in player.trackSelectionParameters.disabledTrackTypes,
                 focus = tracksFocus,
                 onPick = { type, option ->
-                    val what = if (type == C.TRACK_TYPE_AUDIO) "audio_track" else "subtitles"
-                    watch.did(what)
-                    Metrics.count("feature", "name" to what)
+                    val what = if (type == C.TRACK_TYPE_AUDIO) "sound" else "subtitles"
+                    lastAction = "$what: ${option?.label ?: "off"}" to System.currentTimeMillis()
+                    val name = if (type == C.TRACK_TYPE_AUDIO) "audio_track" else "subtitles"
+                    watch.did(name)
+                    Metrics.count("feature", "name" to name)
                     selectTrack(player, type, option)
                 },
                 modifier = Modifier.align(Alignment.CenterEnd),
@@ -436,7 +495,7 @@ internal fun PlayerScreen(
                 errorFocus,
                 onExternal = if (hasExternal) { { save(); onExternal(file) } } else null,
                 // after an error the player is idle; prepare() tries the same file again from where it stopped
-                onRetry = { save(); watch.did("retry"); error = null; player.prepare(); player.play() },
+                onRetry = { save(); watch.did("retry"); error = null; recovery.reset(); player.prepare(); player.play() },
                 onBack = onExit,
                 modifier = Modifier.align(Alignment.Center),
             )
@@ -632,12 +691,32 @@ private fun ErrorPanel(
             // the recommended way out goes first and takes focus: another player if there is one, otherwise try again
             if (onExternal != null) {
                 TvButton(stringResource(R.string.player_external), onExternal, Modifier.focusRequester(focus), primary = true)
+                TvButton(stringResource(R.string.try_again), onRetry)
             } else {
                 TvButton(stringResource(R.string.try_again), onRetry, Modifier.focusRequester(focus), primary = true)
             }
             TvButton(stringResource(R.string.player_back), onBack)
         }
     }
+}
+
+/** The state around a problem, for the log: what was playing, how much was buffered, how the torrent and memory were. */
+@OptIn(UnstableApi::class)
+private fun playbackState(context: Context, player: ExoPlayer, lastAction: Pair<String, Long>, stats: TorrentStats?): List<String> {
+    fun Format?.short() = this?.let {
+        listOfNotNull(it.sampleMimeType, it.codecs, if (it.width > 0) "${it.width}x${it.height}" else null, if (it.channelCount > 0) "${it.channelCount} ch ${it.sampleRate} Hz" else null).joinToString(" ")
+    } ?: "none"
+    val memory = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
+    val heap = Runtime.getRuntime()
+    return listOfNotNull(
+        "last action: ${lastAction.first}, ${(System.currentTimeMillis() - lastAction.second) / 1000} s before",
+        "video: ${player.videoFormat.short()}",
+        "sound: ${player.audioFormat.short()}",
+        "buffered ahead: ${player.totalBufferedDuration / 1000} s",
+        stats?.let { "torrent: ${it.seeders} seeders, ${it.activePeers} of ${it.totalPeers} peers, ${it.speedBytes / 1024} KB/s" },
+        "memory: ${memory.availMem shr 20} of ${memory.totalMem shr 20} MB free${if (memory.lowMemory) ", low" else ""}; app heap ${(heap.totalMemory() - heap.freeMemory()) shr 20} of ${heap.maxMemory() shr 20} MB",
+        "app ${BuildConfig.VERSION_NAME}, Android ${Build.VERSION.RELEASE}, ${Build.MODEL}",
+    )
 }
 
 /** One selectable audio or subtitle track. */

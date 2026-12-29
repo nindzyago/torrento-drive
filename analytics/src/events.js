@@ -13,7 +13,11 @@ export const EVENTS = {
   play_error: {
     container: word, video: word, audio: word, code: word, cause: word,
     after: ['start', 'playing', 'seek', 'audio_track', 'subtitles', 'retry'],
+    // shown: the viewer saw the error; retried: the player went on by itself
+    outcome: ['shown', 'retried'],
   },
+  // a long wait for data during playback
+  stall: {},
   watched: { minutes: ['0-5', '5-30', '30-90', '90+'] },
   feature: { name: ['voice', 'settings', 'update', 'external_player', 'audio_track', 'subtitles'] },
   connection: { method: word, trackers: ['all', 'some', 'none'] },

@@ -41,21 +41,21 @@ class MetricsTest {
         val events = mutableListOf<Event>()
         val watch = PlaybackWatch({ now }, events::add)
         fun after() = events.last().props["after"]
-        watch.error("X", null, formats)
+        watch.error("X", null, formats, shown = true)
         assertEquals("start", after())
         watch.ready(formats)
         watch.playing(true)
         now += 60_000
-        watch.error("X", null, formats)
+        watch.error("X", null, formats, shown = true)
         assertEquals("playing", after())
         watch.did("audio_track")
         now += 2_000
-        watch.error("X", null, formats)
+        watch.error("X", null, formats, shown = true)
         assertEquals("audio_track", after())
         now += 6 * 60_000
         watch.end()
         assertEquals(Event("watched", mapOf("minutes" to "5-30")), events.last())
-        watch.error("X", null, formats)
+        watch.error("X", null, formats, shown = true)
         assertEquals("start", after())
     }
 
@@ -66,7 +66,7 @@ class MetricsTest {
         assertEquals("IOException", crash.props["error"])
         assertTrue(crash.props.getValue("place").startsWith("MetricsTest.kt:"))
         val events = mutableListOf<Event>()
-        PlaybackWatch({ 0 }, events::add).error("ERROR_CODE_IO_UNSPECIFIED", e, formats)
+        PlaybackWatch({ 0 }, events::add).error("ERROR_CODE_IO_UNSPECIFIED", e, formats, shown = true)
         assertTrue((events + crash).none { "Secret" in it.toString() || "127.0.0.1" in it.toString() })
     }
 
@@ -84,9 +84,10 @@ class MetricsTest {
         PlaybackWatch({ 0 }) { events[it] = 1 }.run {
             ready(formats)
             did("seek")
-            error("ERROR_CODE_DECODING_FAILED", IllegalStateException(), formats)
+            error("ERROR_CODE_DECODING_FAILED", IllegalStateException(), formats, shown = false)
             end()
         }
+        events[Event("stall")] = 1
         events[Event("feature", mapOf("name" to "audio_track"))] = 3
         events[Event("connection", mapOf("method" to "byedpi", "trackers" to "all"))] = 1
         events[Event("crash", mapOf("error" to "IOException", "place" to "App.kt:120"))] = 1
