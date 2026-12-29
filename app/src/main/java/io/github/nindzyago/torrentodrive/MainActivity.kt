@@ -16,10 +16,13 @@ import androidx.compose.runtime.mutableStateOf
 import io.github.nindzyago.torrentodrive.lang.AppLanguage
 import io.github.nindzyago.torrentodrive.engine.EngineService
 import io.github.nindzyago.torrentodrive.engine.TorrentFile
+import io.github.nindzyago.torrentodrive.playback.PlaybackLog
 import io.github.nindzyago.torrentodrive.trackers.RutrackerWeb
 import io.github.nindzyago.torrentodrive.ui.App
 import io.github.nindzyago.torrentodrive.ui.VoiceTuning
 import io.github.nindzyago.torrentodrive.ui.WebCursor
+import java.io.FileDescriptor
+import java.io.PrintWriter
 
 class MainActivity : ComponentActivity() {
 
@@ -36,6 +39,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PlaybackLog(this).catchCrashes()
         rutracker = RutrackerWeb(this)
         incomingQuery.value = queryFrom(intent)
         applyVoiceDebug(intent)
@@ -90,6 +94,13 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         EngineService.stop(this)
+    }
+
+    /** `adb shell dumpsys activity <package>/.MainActivity`: the playback log, readable in release builds too. */
+    override fun dump(prefix: String, fd: FileDescriptor?, writer: PrintWriter, args: Array<out String>?) {
+        super.dump(prefix, fd, writer, args)
+        writer.println("Playback log:")
+        PlaybackLog(this).dump(writer)
     }
 
     private fun playExternal(url: Uri, file: TorrentFile) {

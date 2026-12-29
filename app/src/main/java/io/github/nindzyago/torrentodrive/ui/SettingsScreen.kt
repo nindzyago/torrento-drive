@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -59,6 +60,9 @@ import io.github.nindzyago.torrentodrive.connection.ConnectionMethods
 import io.github.nindzyago.torrentodrive.lang.AppLanguage
 import io.github.nindzyago.torrentodrive.lang.LanguageWords
 import io.github.nindzyago.torrentodrive.lang.Languages
+import io.github.nindzyago.torrentodrive.playback.LogEntry
+import io.github.nindzyago.torrentodrive.playback.LogKind
+import io.github.nindzyago.torrentodrive.playback.PlaybackLog
 import io.github.nindzyago.torrentodrive.trackers.TrackerProvider
 import io.github.nindzyago.torrentodrive.trackers.TrackerSwitches
 import io.github.nindzyago.torrentodrive.SectionSwitches
@@ -67,7 +71,7 @@ import androidx.compose.foundation.layout.FlowRow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class Section { Connection, Trackers, Language, About }
+private enum class Section { Connection, Trackers, Language, Log, About }
 
 /** Settings: sections on the left (focusing one opens it), the section itself on the right. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -102,6 +106,7 @@ internal fun SettingsScreen(
                 item(Section.Connection, Icon.Globe, null, stringResource(R.string.settings_connection))
                 item(Section.Trackers, Icon.Search, null, stringResource(R.string.trackers))
                 item(Section.Language, null, language.flag, stringResource(R.string.settings_language))
+                item(Section.Log, Icon.Play, null, stringResource(R.string.settings_log))
                 item(Section.About, Icon.Info, null, stringResource(R.string.settings_about))
             }
             Spacer(Modifier.width(36.dp))
@@ -116,6 +121,7 @@ internal fun SettingsScreen(
                         ShelfSections(trackers.filter(switches::isOn), sectionSwitches)
                     }
                     Section.Language -> LanguageSection()
+                    Section.Log -> LogSection()
                     Section.About -> AboutSection(update, onUpdate, onCheckUpdates)
                 }
             }
@@ -437,6 +443,44 @@ private fun restart(activity: Activity) {
     )
     @Suppress("DEPRECATION")
     activity.overridePendingTransition(0, 0)
+}
+
+/** Playback problems, newest first; OK on one opens its details. */
+@Composable
+private fun LogSection() {
+    val context = LocalContext.current
+    val log = remember { PlaybackLog(context) }
+    var entries by remember { mutableStateOf(log.entries()) }
+    var open by remember { mutableStateOf<LogEntry?>(null) }
+    val time = remember { java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.US) }
+    SectionHeader(stringResource(R.string.settings_log), stringResource(if (entries.isEmpty()) R.string.log_empty else R.string.log_hint))
+    entries.forEach { e ->
+        TvCard({ open = if (open == e) null else e }, Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val (label, color) = when (e.kind) {
+                        LogKind.Retried -> R.string.log_retried to Palette.Good
+                        LogKind.Failed -> R.string.log_failed to Palette.Accent
+                        LogKind.Stall -> R.string.log_stall to Palette.Muted
+                        LogKind.Crash -> R.string.log_crash to Palette.Accent
+                    }
+                    Text(time.format(java.util.Date(e.time)), fontSize = Type.Caption, color = Palette.Muted)
+                    Spacer(Modifier.width(12.dp))
+                    Tag(stringResource(label), color)
+                    if (e.kind != LogKind.Crash) {
+                        Spacer(Modifier.width(12.dp))
+                        Text(formatTime(e.positionMs), fontSize = Type.Caption, color = Palette.Muted)
+                    }
+                }
+                if (e.film.isNotEmpty()) Text(e.film, fontSize = Type.Caption, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(e.summary, fontSize = Type.Caption, color = Palette.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (open == e) e.details.forEach {
+                    Text(it, fontSize = 11.sp, color = Palette.Muted, fontFamily = FontFamily.Monospace, lineHeight = 15.sp)
+                }
+            }
+        }
+    }
+    if (entries.isNotEmpty()) TvButton(stringResource(R.string.log_clear), { log.clear(); entries = emptyList() })
 }
 
 @Composable

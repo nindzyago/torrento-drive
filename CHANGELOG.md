@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.1
+
+- Player: a film no longer stops with "timeout" when a part of it is slow to come. The player waits
+  as long as it takes and goes on by itself; before, it gave up after about 40 seconds and offered
+  another player.
+- Player: after any other error it tries the same place again, twice, then steps 10 seconds over it
+  if the trouble is in the file or the sound. Only then does it show the error, now with **Try again**
+  beside **Other player**.
+- Settings: **Playback log** lists errors and long waits with details (what was playing, seeders,
+  memory). It is kept only on the device.
+
 ## 0.7.0
 
 - The torrent engine is now inside the app. **TorrServe and TorrServer are no longer needed**:

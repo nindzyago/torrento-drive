@@ -16,8 +16,8 @@ android {
         applicationId = "io.github.nindzyago.torrentodrive"
         minSdk = 28
         targetSdk = 36
-        versionCode = 19
-        versionName = "0.7.0"
+        versionCode = 20
+        versionName = "0.7.1"
         // where a test build looks for its updates; empty: GitHub releases
         buildConfigField("String", "LOCAL_UPDATES", "\"\"")
         // the engine in engine/ is built for the processors TV boxes have; see README for the emulator
