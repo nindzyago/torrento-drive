@@ -1,0 +1,14 @@
+{
+  "name": "torrento-drive-analytics",
+  "private": true,
+  "type": "module",
+  "description": "Anonymous usage counters of Torrento Drive and the page that shows them",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

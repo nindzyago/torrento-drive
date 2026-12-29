@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Anonymous statistics: how many devices use the app, which features, which errors (player errors with the video and audio
+  format and what was done just before). No identifiers, queries or titles; the app asks first and **Settings → About** has a
+  switch. See [PRIVACY.md](PRIVACY.md).
+
 ## 0.7.0
 
 - The torrent engine is now inside the app. **TorrServe and TorrServer are no longer needed**:

@@ -190,6 +190,12 @@ Notes from real devices:
   rerouted it. `VoiceWarmup` opens the microphone for a moment before starting recognition
   and releases it right away; this makes voice work on such devices.
 
+## Anonymous statistics
+
+Releases can count how many devices use the app and which errors happen, without identifiers, queries or titles. The app
+tells about it on the first start, sends nothing before you answer, and has a switch in **Settings → About**. The full list is in
+[PRIVACY.md](PRIVACY.md); the server is in [analytics/](analytics).
+
 ## Disclaimer
 
 Torrento Drive is a search front-end and a BitTorrent client. It does not host or index any

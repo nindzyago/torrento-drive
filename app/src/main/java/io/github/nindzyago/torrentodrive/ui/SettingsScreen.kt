@@ -59,6 +59,7 @@ import io.github.nindzyago.torrentodrive.connection.ConnectionMethods
 import io.github.nindzyago.torrentodrive.lang.AppLanguage
 import io.github.nindzyago.torrentodrive.lang.LanguageWords
 import io.github.nindzyago.torrentodrive.lang.Languages
+import io.github.nindzyago.torrentodrive.metrics.Metrics
 import io.github.nindzyago.torrentodrive.trackers.TrackerProvider
 import io.github.nindzyago.torrentodrive.trackers.TrackerSwitches
 import io.github.nindzyago.torrentodrive.SectionSwitches
@@ -459,6 +460,20 @@ private fun AboutSection(update: UpdateState?, onUpdate: () -> Unit, onCheckUpda
             if (upToDate) {
                 Spacer(Modifier.width(12.dp))
                 Text(stringResource(R.string.about_up_to_date), fontSize = Type.Caption, color = Palette.Good)
+            }
+        }
+    }
+    if (Metrics.available) {
+        val on = Metrics.allowed.value == true
+        Row(
+            Modifier.fillMaxWidth().background(Palette.Surface, Radius.M).padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Switch(on) { Metrics.choose(!on) }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.metrics_title), fontSize = Type.Body, fontWeight = FontWeight.SemiBold, color = if (on) Palette.Text else Palette.Muted)
+                Text(stringResource(R.string.metrics_what), fontSize = Type.Caption, color = Palette.Muted, lineHeight = Type.CaptionLine)
             }
         }
     }

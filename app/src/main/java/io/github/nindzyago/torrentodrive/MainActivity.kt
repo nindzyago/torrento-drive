@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import io.github.nindzyago.torrentodrive.lang.AppLanguage
 import io.github.nindzyago.torrentodrive.engine.EngineService
 import io.github.nindzyago.torrentodrive.engine.TorrentFile
+import io.github.nindzyago.torrentodrive.metrics.Metrics
 import io.github.nindzyago.torrentodrive.trackers.RutrackerWeb
 import io.github.nindzyago.torrentodrive.ui.App
 import io.github.nindzyago.torrentodrive.ui.VoiceTuning
@@ -36,6 +37,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Metrics.start(this)
         rutracker = RutrackerWeb(this)
         incomingQuery.value = queryFrom(intent)
         applyVoiceDebug(intent)
@@ -90,6 +92,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         EngineService.stop(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        Metrics.send()
     }
 
     private fun playExternal(url: Uri, file: TorrentFile) {
