@@ -216,4 +216,12 @@
     <string name="kb_space">Space</string>
     <string name="kb_clear">Clear</string>
     <string name="tracker_silent">did not answer</string>
+    <string name="settings_log">Playback log</string>
+    <string name="log_hint">Errors and long waits during playback. Kept only on this device. Press OK on an entry for details.</string>
+    <string name="log_empty">No playback problems so far. Errors and long waits will show up here.</string>
+    <string name="log_retried">tried again by itself</string>
+    <string name="log_failed">error</string>
+    <string name="log_stall">waited for data</string>
+    <string name="log_crash">app crashed</string>
+    <string name="log_clear">Clear the log</string>
 </resources>
