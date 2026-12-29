@@ -2,9 +2,8 @@
 
 [По-русски ниже](#анонимная-статистика)
 
-Release builds of Torrento Drive for Android TV can send anonymous counters to the author, to show how many devices use the
-app and what fails. **Nothing is sent until you answer the notice** the app shows on its first start. **Don't send** turns the
-counters off, and **Settings → About** changes the choice at any time.
+Release builds of Torrento Drive for Android TV send anonymous counters to the author, to show how many devices use the app
+and what fails. They are on by default. **Settings → About** turns them off: from then on nothing is counted or sent.
 
 **Counted**, with the app's version:
 
@@ -30,9 +29,9 @@ Questions: [open an issue](https://github.com/nindzyago/torrento-drive/issues).
 
 # Анонимная статистика
 
-Релизные сборки Torrento Drive для Android TV могут отправлять автору анонимные счётчики: на скольких устройствах работает
-приложение и что в нём ломается. **Ничего не отправляется, пока ты не ответишь на уведомление** при первом запуске. Кнопка
-**Не отправлять** выключает счётчики, а в **Настройки → О приложении** выбор можно изменить в любой момент.
+Релизные сборки Torrento Drive для Android TV отправляют автору анонимные счётчики: на скольких устройствах работает
+приложение и что в нём ломается. Они включены по умолчанию. Выключить их можно в **Настройки → О приложении**: после этого
+ничего не считается и не отправляется.
 
 **Считаются**, вместе с версией приложения:
 

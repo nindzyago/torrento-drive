@@ -485,7 +485,6 @@ fun App(
               }
               }
             }
-            if (Metrics.available && Metrics.allowed.value == null && screen == Screen.Home && !loginOpen && !challenge) MetricsNotice()
             if (loginOpen) {
                 Row(
                     Modifier

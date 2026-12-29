@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1
+
+- The app no longer asks about anonymous statistics on the first start. They are on unless switched off in
+  **Settings → About**; whoever chose **Don't send** in 0.8.0 stays switched off. What is counted has not changed: no
+  identifiers, queries or titles, see [PRIVACY.md](PRIVACY.md).
+
 ## 0.8.0
 
 - Anonymous statistics: how many devices use the app, which features, which errors (player errors with the video and audio

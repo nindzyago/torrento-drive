@@ -19,7 +19,7 @@ import java.time.ZoneOffset
 
 /**
  * Anonymous usage counters (see PRIVACY.md): how many devices use the app, which features, what fails.
- * No identifiers, no queries, no titles. Nothing is sent until the notice was answered, or when it was answered with "off".
+ * No identifiers, no queries, no titles. The switch in Settings → About turns them off; then nothing is counted or sent.
  * Builds without METRICS_URL (every build but the project's releases) have none of this.
  *
  * To count something new, call [count] and allow the event in analytics/src/events.js: the server drops what it doesn't know.
@@ -27,8 +27,8 @@ import java.time.ZoneOffset
 object Metrics {
     val available = BuildConfig.METRICS_URL.isNotEmpty()
 
-    /** The answer to the notice: null until given. */
-    val allowed = mutableStateOf<Boolean?>(null)
+    /** The switch in settings. */
+    val allowed = mutableStateOf(true)
 
     private lateinit var prefs: SharedPreferences
     private val counters = Counters()
@@ -39,7 +39,8 @@ object Metrics {
     fun start(context: Context) {
         if (!available || ::prefs.isInitialized) return
         prefs = context.applicationContext.getSharedPreferences("metrics", Context.MODE_PRIVATE)
-        if (prefs.contains(ALLOWED)) allowed.value = prefs.getBoolean(ALLOWED, false)
+        // version 0.8.0 asked on the first start: whoever said no then stays switched off
+        allowed.value = prefs.getBoolean(ALLOWED, true)
         count("launch")
         prefs.getString(CRASH, null)?.split('|')?.takeIf { it.size == 2 }?.let { (error, place) ->
             count("crash", "error" to error, "place" to place)
@@ -50,7 +51,7 @@ object Metrics {
             runCatching {
                 val crash = crashEvent(e).props
                 // commit, not apply: the process is about to end
-                if (allowed.value == true) prefs.edit().putString(CRASH, "${crash["error"]}|${crash["place"]}").commit()
+                if (allowed.value) prefs.edit().putString(CRASH, "${crash["error"]}|${crash["place"]}").commit()
             }
             next?.uncaughtException(thread, e)
         }
@@ -69,13 +70,12 @@ object Metrics {
     fun count(name: String, vararg props: Pair<String, String>) = count(Event(name, mapOf(*props)))
 
     internal fun count(event: Event) {
-        // before the notice is answered counters wait in memory; "off" drops them
-        if (available && allowed.value != false) counters.add(event)
+        if (available && allowed.value) counters.add(event)
     }
 
     /** Sends what has been counted. Without a connection it stays in memory until the next call. */
     fun send() {
-        if (!available || allowed.value != true) return
+        if (!available || !allowed.value) return
         scope.launch {
             sending.withLock {
                 val periods = Periods.due(LocalDate.now(ZoneOffset.UTC)) { prefs.getString(it, null) }
@@ -88,7 +88,7 @@ object Metrics {
                 val sent = runCatching { Http.client.newCall(request).execute().use { it.isSuccessful } }.getOrDefault(false)
                 when {
                     sent -> prefs.edit().apply { periods.forEach { (name, key) -> putString(name, key) } }.apply()
-                    allowed.value == true -> counters.putBack(counted)
+                    allowed.value -> counters.putBack(counted)
                 }
             }
         }
