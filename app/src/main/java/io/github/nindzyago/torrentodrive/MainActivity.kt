@@ -22,6 +22,7 @@ import io.github.nindzyago.torrentodrive.trackers.RutrackerWeb
 import io.github.nindzyago.torrentodrive.ui.App
 import io.github.nindzyago.torrentodrive.ui.VoiceTuning
 import io.github.nindzyago.torrentodrive.ui.WebCursor
+import io.github.nindzyago.torrentodrive.wishes.Wishes
 import java.io.FileDescriptor
 import java.io.PrintWriter
 
@@ -41,6 +42,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Metrics.start(this)
+        Wishes.start(this)
         PlaybackLog(this).catchCrashes()
         rutracker = RutrackerWeb(this)
         incomingQuery.value = queryFrom(intent)

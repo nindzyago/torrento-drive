@@ -64,6 +64,8 @@ Or download `torrento-drive.apk` from
   category (movies, series, animation, documentary, sports, music).
 - **Voice search** from the remote: "find me Dune in 4K" searches for *Dune* in 2160p. Two
   search histories — what you typed and what you said.
+- **Wishes by voice**: the light bulb next to settings. Say what the app is missing, check the text and
+  send it to the author.
 - **Streams instead of downloading.** Only the part around the place you are watching is downloaded,
   into a memory cache of 64 to 256 MB; nothing is written to the TV's storage. A buffering
   screen shows seeds, peers and speed and the video starts once the buffer is ready.
@@ -194,7 +196,7 @@ Notes from real devices:
 
 Releases can count how many devices use the app and which errors happen, without identifiers, queries or titles. They are
 on by default; the switch is in **Settings → About**. The full list is in
-[PRIVACY.md](PRIVACY.md); the server is in [analytics/](analytics).
+[PRIVACY.md](PRIVACY.md), along with what a wish sends; the server is in [analytics/](analytics).
 
 ## Disclaimer
 

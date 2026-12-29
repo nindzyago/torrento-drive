@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0
+
+- Wishes: the light bulb next to settings lets you say what the app is missing, in Russian or English. The app shows what it
+  heard and sends it to the author only after **Send**; without a connection it is kept and sent later. What is sent is in
+  [PRIVACY.md](PRIVACY.md).
+
 ## 0.8.1
 
 - The app no longer asks about anonymous statistics on the first start. They are on unless switched off in

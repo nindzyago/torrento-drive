@@ -44,11 +44,25 @@
   svg g:hover .hit { fill: var(--line); opacity: .5; }
   .tip { position: absolute; top: 0; pointer-events: none; background: var(--text); color: var(--card); font-size: 13px; padding: 4px 8px; border-radius: 6px; white-space: nowrap; transform: translateX(-50%); }
   .empty { color: var(--muted); }
+  nav { display: flex; gap: 6px; margin-bottom: 20px; }
+  [hidden] { display: none !important; }
+  .wish { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .wish:last-child { border: 0; }
+  .wish p { margin: 0; overflow-wrap: anywhere; }
+  .wish .hint { margin: 2px 0 0; }
+  .wish textarea { width: 100%; font: inherit; color: inherit; background: var(--page); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; resize: vertical; field-sizing: content; }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  a { color: var(--bar); }
+  .problem { color: var(--bad); font-size: 14px; margin: 0 0 14px; }
+  .code { font-size: 32px; font-weight: 650; letter-spacing: .12em; font-variant-numeric: tabular-nums; margin: 12px 0 0; }
+  @media (max-width: 760px) { .wish { grid-template-columns: minmax(0, 1fr); } }
 </style>
 </head>
 <body>
 <main>
   <header><h1>Torrento Drive · аналитика</h1><div class="ranges" id="ranges"></div></header>
+  <nav><button id="tab-stats">Статистика</button><button id="tab-wishes">Пожелания</button></nav>
+  <div class="grid" id="wishes" hidden></div>
   <div class="grid" id="grid"><p class="empty">Загружаю…</p></div>
 </main>
 <script>
@@ -208,6 +222,97 @@ for (const [days, label] of [[7, '7 дней'], [30, '30 дней'], [90, '90 д
   document.getElementById('ranges').append(b);
 }
 load(30);
+
+// wishes said in the app: people's own words, so they only ever go in as text
+const wishesBox = document.getElementById('wishes');
+const LANGS = { ru: 'русский', en: 'английский' };
+const PROBLEMS = { no_token: 'На сервере нет ключа GitHub. Как его добавить, написано в analytics/README.md.', busy: 'Issue уже создаётся. Обнови страницу через минуту.', gone: 'Это пожелание уже удалено.', 'too often': 'Слишком много запросов. Подожди минуту.' };
+
+async function ask(path, body) {
+  const r = await fetch(path, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const raw = await r.text();
+  let got;
+  try { got = JSON.parse(raw); } catch { got = { error: raw }; }
+  if (!r.ok) throw new Error(PROBLEMS[got.error] ?? `Не получилось: ${got.error}`);
+  return got;
+}
+
+function wishRow(w, repo) {
+  const problem = el('p', { className: 'problem', hidden: true });
+  const info = [w.author ? 'твой телевизор' : 'другой пользователь', LANGS[w.lang] ?? w.lang, 'версия ' + w.version, new Date(w.created).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })].join(' · ');
+  const field = w.issue ? el('p', { textContent: w.text }) : el('textarea', { value: w.text, rows: 1, maxLength: 500, ariaLabel: 'Текст пожелания' });
+  const actions = el('div', { className: 'actions' });
+  const act = (label, run) => actions.append(el('button', {
+    textContent: label,
+    onclick: async () => {
+      for (const b of actions.children) b.disabled = true;
+      problem.hidden = true;
+      try { await run(); } catch (e) { problem.textContent = e.message; problem.hidden = false; }
+      for (const b of actions.children) b.disabled = false;
+    },
+  }));
+  const row = el('div', { className: 'wish' }, el('div', {}, field, el('p', { className: 'hint', textContent: info }), problem), actions);
+  // only this row changes: text being edited in the others stays
+  if (w.issue) actions.append(el('a', { href: `https://github.com/${repo}/issues/${w.issue}`, target: '_blank', rel: 'noreferrer', textContent: 'Issue #' + w.issue }));
+  else act('В GitHub', async () => {
+    const { issue } = await ask('/wishes/issue', { id: w.id, text: field.value });
+    row.replaceWith(wishRow({ ...w, text: field.value, issue }, repo));
+    waiting(-1);
+  });
+  let sure = false;
+  act('Удалить', async () => {
+    const button = actions.lastChild;
+    if (!sure) { sure = true; button.textContent = 'Точно удалить?'; return; }
+    await ask('/wishes/delete', { id: w.id });
+    row.remove();
+    if (!w.issue) waiting(-1);
+  });
+  return row;
+}
+
+let waitingNow = 0;
+function waiting(change) {
+  waitingNow += change;
+  document.getElementById('tab-wishes').textContent = waitingNow ? `Пожелания · ${waitingNow}` : 'Пожелания';
+}
+
+async function loadWishes() {
+  try {
+    const data = await ask('/wishes');
+    waiting(data.waiting - waitingNow);
+    const list = el('section', { className: 'wide' }, el('h2', { textContent: 'Пожелания из приложения' }),
+      el('p', { className: 'hint', textContent: 'Чужие видишь только ты, пока не нажмёшь «В GitHub»: там их увидят все. Текст перед этим можно поправить.' }));
+    if (!data.github) list.append(el('p', { className: 'problem', textContent: PROBLEMS.no_token }));
+    if (data.wishes.length) list.append(...data.wishes.map((w) => wishRow(w, data.repo)));
+    else list.append(el('p', { className: 'empty', textContent: 'Пока ничего нет.' }));
+    const code = el('div');
+    const linked = el('p', { className: 'hint' });
+    const count = (n) => { linked.textContent = `Пожелания с него сразу становятся issue. Подключено телевизоров: ${n}.`; };
+    count(data.linked);
+    const say = (e) => code.replaceChildren(el('p', { className: 'problem', textContent: e.message }));
+    const tv = el('section', { className: 'wide' }, el('h2', { textContent: 'Твой телевизор' }), linked, el('div', { className: 'actions' },
+      el('button', { textContent: 'Показать код', onclick: () => ask('/wishes/code', {}).then((r) => code.replaceChildren(
+        el('p', { className: 'code', textContent: r.code }),
+        el('p', { className: 'hint', textContent: 'Введи его на телевизоре: Настройки → О приложении → Телевизор автора. Код действует 10 минут и подходит один раз.' })), say) }),
+      el('button', { textContent: 'Отключить все', onclick: () => ask('/wishes/unlink', {}).then(() => { count(0); code.replaceChildren(); }, say) })), code);
+    wishesBox.replaceChildren(list, tv);
+  } catch (e) {
+    wishesBox.replaceChildren(el('p', { className: 'empty', textContent: `${e.message} Обнови страницу.` }));
+  }
+}
+
+function openTab() {
+  const wishes = location.hash === '#wishes';
+  wishesBox.hidden = !wishes;
+  grid.hidden = document.getElementById('ranges').hidden = wishes;
+  document.getElementById('tab-wishes').setAttribute('aria-pressed', wishes);
+  document.getElementById('tab-stats').setAttribute('aria-pressed', !wishes);
+}
+document.getElementById('tab-wishes').onclick = () => { location.hash = 'wishes'; };
+document.getElementById('tab-stats').onclick = () => { location.hash = ''; };
+addEventListener('hashchange', openTab);
+openTab();
+loadWishes();
 </script>
 </body>
 </html>

@@ -3,6 +3,7 @@ package io.github.nindzyago.torrentodrive.ui
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -67,6 +68,7 @@ import io.github.nindzyago.torrentodrive.playback.PlaybackLog
 import io.github.nindzyago.torrentodrive.trackers.TrackerProvider
 import io.github.nindzyago.torrentodrive.trackers.TrackerSwitches
 import io.github.nindzyago.torrentodrive.SectionSwitches
+import io.github.nindzyago.torrentodrive.wishes.Wishes
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import kotlinx.coroutines.delay
@@ -446,6 +448,67 @@ private fun restart(activity: Activity) {
     activity.overridePendingTransition(0, 0)
 }
 
+/** Links the author's own TV with a code from the statistics page, so that wishes said on it go straight to GitHub. */
+@Composable
+private fun AuthorTv() {
+    val scope = rememberCoroutineScope()
+    var entering by remember { mutableStateOf(false) }
+    var code by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<Int?>(null) }
+    val button = remember { FocusRequester() }
+    val firstDigit = remember { FocusRequester() }
+    val linked = Wishes.linked.value
+
+    fun close() {
+        // the focus must not be on the digits when they go away
+        runCatching { button.requestFocus() }
+        entering = false
+        code = ""
+    }
+    fun type(digit: Char) {
+        if (busy || code.length == CODE_LENGTH) return
+        problem = null
+        code += digit
+        if (code.length < CODE_LENGTH) return
+        busy = true
+        scope.launch {
+            val wrong = Wishes.link(code)
+            busy = false
+            code = ""
+            if (wrong == null) close() else problem = if (wrong) R.string.author_wrong else R.string.author_silent
+        }
+    }
+    BackHandler(enabled = entering) { close() }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TvButton(
+            stringResource(if (linked) R.string.author_unlink else R.string.author_tv),
+            { if (linked) Wishes.forget() else if (entering) close() else entering = true },
+            Modifier.focusRequester(button),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            when {
+                linked -> stringResource(R.string.author_linked)
+                entering -> code.padEnd(CODE_LENGTH, '·').toList().joinToString(" ")
+                else -> ""
+            },
+            fontSize = if (entering && !linked) Type.Title else Type.Caption, color = if (linked) Palette.Good else Palette.Text,
+        )
+    }
+    if (entering && !linked) {
+        LaunchedEffect(Unit) { runCatching { firstDigit.requestFocus() } }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            "1234567890".forEachIndexed { i, d -> TvButton(d.toString(), { type(d) }, if (i == 0) Modifier.focusRequester(firstDigit) else Modifier) }
+            TvButton("⌫", { if (!busy) code = code.dropLast(1) })
+        }
+        Text(stringResource(problem ?: R.string.author_hint), fontSize = Type.Caption, color = if (problem == null) Palette.Muted else Palette.Warn)
+    }
+}
+
+private const val CODE_LENGTH = 6
+
 /** Playback problems, newest first; OK on one opens its details. */
 @Composable
 private fun LogSection() {
@@ -521,6 +584,7 @@ private fun AboutSection(update: UpdateState?, onUpdate: () -> Unit, onCheckUpda
             }
         }
     }
+    if (Wishes.available) AuthorTv()
     Spacer(Modifier.height(8.dp))
     Text(stringResource(R.string.about_source, "github.com/nindzyago/torrento-drive"), fontSize = Type.Caption, color = Palette.Muted)
     Text(stringResource(R.string.about_license), fontSize = Type.Caption, color = Palette.Muted)
