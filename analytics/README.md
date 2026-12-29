@@ -20,9 +20,9 @@ npx wrangler secret put DASHBOARD_PASSWORD       # a long password for the page
 
 The page opens at the printed address with any user name and that password.
 
-To turn the counters on in releases, add the variable `METRICS_URL` = `<the address>/count` in the repository's
-**Settings → Secrets and variables → Actions → Variables**. The next release will have them. Every other build
-(debug, `tools/lan.sh`, forks) has no counters, unless built with `-PmetricsUrl=<the address>/count`.
+Releases of this repository send to the address in `.github/workflows/release.yml`. The repository variable `METRICS_URL`
+(**Settings → Secrets and variables → Actions → Variables**) = `<the address>/count` replaces it; a fork needs it to have
+counters of its own. Every other build (debug, `tools/lan.sh`) has none, unless built with `-PmetricsUrl=<the address>/count`.
 
 The first deploy may write the database's id into `wrangler.jsonc`: commit it, it is not a secret.
 
