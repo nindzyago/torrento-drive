@@ -192,8 +192,8 @@ Notes from real devices:
 
 ## Anonymous statistics
 
-Releases can count how many devices use the app and which errors happen, without identifiers, queries or titles. The app
-tells about it on the first start, sends nothing before you answer, and has a switch in **Settings → About**. The full list is in
+Releases can count how many devices use the app and which errors happen, without identifiers, queries or titles. They are
+on by default; the switch is in **Settings → About**. The full list is in
 [PRIVACY.md](PRIVACY.md); the server is in [analytics/](analytics).
 
 ## Disclaimer

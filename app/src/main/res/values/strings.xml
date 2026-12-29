@@ -217,10 +217,7 @@
     <string name="kb_clear">Clear</string>
     <string name="tracker_silent">did not answer</string>
     <string name="metrics_title">Anonymous statistics</string>
-    <string name="metrics_notice">Torrento Drive counts how many devices use it, which features are used and which errors happen. This shows the author what to fix. You can change your choice in Settings → About.</string>
     <string name="metrics_what">Sent: counters of launches, searches, features and errors, and the video format on errors. Never sent: what you search for or watch, titles, accounts, any device identifier.</string>
-    <string name="metrics_ok">OK</string>
-    <string name="metrics_off">Don\'t send</string>
     <string name="settings_log">Playback log</string>
     <string name="log_hint">Errors and long waits during playback. Kept only on this device. Press OK on an entry for details.</string>
     <string name="log_empty">No playback problems so far. Errors and long waits will show up here.</string>

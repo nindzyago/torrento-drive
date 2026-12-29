@@ -508,7 +508,7 @@ private fun AboutSection(update: UpdateState?, onUpdate: () -> Unit, onCheckUpda
         }
     }
     if (Metrics.available) {
-        val on = Metrics.allowed.value == true
+        val on = Metrics.allowed.value
         Row(
             Modifier.fillMaxWidth().background(Palette.Surface, Radius.M).padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
