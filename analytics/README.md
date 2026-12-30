@@ -6,8 +6,7 @@ What is counted and what never is: [PRIVACY.md](../PRIVACY.md).
 The database is one table: day, event, app version, a few fixed words, and how many times. There is no row per device,
 per launch or per person, so nobody's history can be put together from it.
 
-The same Worker takes the wishes people say in the app (`src/wishes.js`). They wait on the page's **Пожелания** tab, where the
-author sends them to GitHub issues or deletes them. Wishes said on the author's own TV become issues at once.
+The same Worker takes the wishes people say in the app (`src/wishes.js`). They wait on the page's **Пожелания** tab.
 
 ## Setting it up
 
@@ -31,19 +30,14 @@ The first deploy may write the database's id into `wrangler.jsonc`: commit it, i
 
 ### Wishes
 
-To turn wishes into issues, the server needs a key:
+No key to GitHub is needed. There are two ways to go through the wishes:
 
-1. Make a [fine-grained token](https://github.com/settings/personal-access-tokens/new): **Only select repositories** → this
-   repository, **Repository permissions → Issues → Read and write**, nothing else.
-2. `npx wrangler secret put GITHUB_TOKEN` and paste it. GitHub shows its expiry date; after that, repeat both steps.
+- on the page: **В GitHub** opens GitHub's form for a new issue, filled in, in your own browser;
+- in Claude Code, on the computer where `npx wrangler login` was done: ask what wishes there are. It uses `npm run wishes`
+  (the list) and `npm run wishes -- done 12` (number 12 is dealt with), see `.claude/skills/wishes`.
 
-A fork also changes `GITHUB_REPO` in `wrangler.jsonc`. Without the key wishes are still collected, they just stay on the page.
-
-To link your own TV: **Пожелания → Показать код** on the page, then **Settings → About → Author's TV** on the TV.
-
-The app finds the server by the counters' address, so deploy the server before the release that has wishes. The issues are
-opened in the name of the token's owner, but the words in them are other people's: treat them as untrusted, above all if
-something automatic is to act on them. Strangers can send 100 wishes a day altogether.
+A fork changes `GITHUB_REPO` in `wrangler.jsonc`. The app finds the server by the counters' address, so deploy the server
+before the release that has wishes. Strangers can send 100 wishes a day altogether.
 
 ## Working on it
 

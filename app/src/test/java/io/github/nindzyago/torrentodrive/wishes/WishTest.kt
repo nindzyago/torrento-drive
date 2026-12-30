@@ -1,9 +1,7 @@
 package io.github.nindzyago.torrentodrive.wishes
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WishTest {
@@ -27,16 +25,8 @@ class WishTest {
 
     @Test
     fun `only a wish the server can never take is given up`() {
-        assertEquals(Sent.Issue(21), outcome(201, """{"author":true,"issue":21}"""))
-        assertEquals(Sent.ToAuthor, outcome(201, """{"author":false,"issue":null}"""))
-        assertEquals(Sent.Refused, outcome(400, ""))
-        for (status in listOf(0, 404, 429, 500, 503)) assertEquals(Sent.Later, outcome(status, ""))
-    }
-
-    @Test
-    fun `a TV is unlinked only when the server says so`() {
-        assertFalse(isAuthor("""{"author":false,"issue":null}"""))
-        assertTrue(isAuthor("""{"author":true}"""))
-        assertTrue(isAuthor("<html>"))
+        assertEquals(Sent.ToAuthor, outcome(201))
+        assertEquals(Sent.Refused, outcome(400))
+        for (status in listOf(0, 404, 429, 500, 503)) assertEquals(Sent.Later, outcome(status))
     }
 }

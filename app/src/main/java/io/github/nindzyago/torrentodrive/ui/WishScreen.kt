@@ -85,7 +85,7 @@ fun WishScreen(warmup: VoiceWarmup, onClose: () -> Unit) {
             )
             Spacer(Modifier.height(16.dp))
             Text(
-                stringResource(if (Wishes.linked.value) R.string.wish_what_author else R.string.wish_what),
+                stringResource(R.string.wish_what),
                 fontSize = Type.Caption, lineHeight = Type.CaptionLine, color = Palette.Muted, textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(max = 620.dp),
             )
@@ -128,7 +128,7 @@ fun WishScreen(warmup: VoiceWarmup, onClose: () -> Unit) {
                     when (sent) {
                         Sent.Later -> R.string.wish_later
                         Sent.Refused -> R.string.wish_refused
-                        else -> R.string.wish_sent
+                        Sent.ToAuthor -> R.string.wish_sent
                     },
                 ),
                 fontSize = Type.Headline, fontWeight = FontWeight.Bold, color = Palette.Text,
@@ -136,7 +136,6 @@ fun WishScreen(warmup: VoiceWarmup, onClose: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Text(
                 when (sent) {
-                    is Sent.Issue -> stringResource(R.string.wish_sent_issue, sent.number)
                     Sent.ToAuthor -> stringResource(R.string.wish_sent_author)
                     Sent.Later -> stringResource(R.string.wish_later_why)
                     Sent.Refused -> stringResource(R.string.wish_refused_why)

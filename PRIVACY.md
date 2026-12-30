@@ -31,7 +31,7 @@ The light bulb on the home screen lets you say what the app is missing. Only whe
 statistics are on, the app sends the recognized text, its language and the app's version. It sends no recording and no device
 identifier. As in voice search, the speech itself is recognized by your device's speech service, usually Google's.
 
-The text is stored on the same server, where only the author reads it. The author may publish it as an
+The text is stored on the same server, where only the author reads it, also with the help of Claude, an AI assistant. The author may publish it as an
 [issue](https://github.com/nindzyago/torrento-drive/issues) in this public repository, so don't say anything personal. If a
 wish can't be sent, it is kept on the device and sent on a later start.
 
@@ -67,7 +67,7 @@ Cloudflare. Как при любом запросе, сервер видит IP-
 того, включена ли статистика, приложение отправляет распознанный текст, его язык и версию приложения. Запись голоса и
 идентификаторы устройства не отправляются. Саму речь, как и в голосовом поиске, распознаёт служба на устройстве, обычно от Google.
 
-Текст хранится на том же сервере, и читает его только автор. Автор может опубликовать его как
+Текст хранится на том же сервере, и читает его только автор, в том числе с помощью ИИ-помощника Claude. Автор может опубликовать его как
 [issue](https://github.com/nindzyago/torrento-drive/issues) в этом открытом репозитории, поэтому не говори ничего личного. Если
 отправить не получилось, пожелание хранится на устройстве и уходит при одном из следующих запусков.
 

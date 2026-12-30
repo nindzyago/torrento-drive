@@ -9,7 +9,7 @@
   "observability": { "enabled": false },
   // no id: the first deploy creates the database
   "d1_databases": [{ "binding": "DB" }],
-  // where wishes become issues; the key for it is the GITHUB_TOKEN secret
+  // where wishes become issues
   "vars": { "GITHUB_REPO": "nindzyago/torrento-drive" },
   "ratelimits": [
     { "name": "LIMITER", "namespace_id": "7301", "simple": { "limit": 30, "period": 60 } },

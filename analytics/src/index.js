@@ -1,9 +1,9 @@
 // POST /count  the app adds to the counters
 // GET  /       the page with the numbers (password: the DASHBOARD_PASSWORD secret, any user name)
 // GET  /data   the numbers for it
-// /wish, /link, /wishes…   wishes said in the app, see wishes.js
+// /wish, /wishes…   wishes said in the app, see wishes.js
 import { rows } from './events.js';
-import { link, manage, wish } from './wishes.js';
+import { manage, wish } from './wishes.js';
 import page from './dashboard.html';
 
 const TABLE = `CREATE TABLE IF NOT EXISTS counts (
@@ -86,10 +86,10 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/count') return request.method === 'POST' ? count(request, env) : text(405, 'POST only');
-    if (url.pathname === '/wish' || url.pathname === '/link') {
+    if (url.pathname === '/wish') {
       if (request.method !== 'POST') return text(405, 'POST only');
-      if (await tooOften(request, env, url.pathname, env.WISH_LIMITER)) return text(429, 'too often');
-      return url.pathname === '/wish' ? wish(request, env) : link(request, env);
+      if (await tooOften(request, env, 'wish', env.WISH_LIMITER)) return text(429, 'too often');
+      return wish(request, env);
     }
     const wishes = url.pathname === '/wishes' || url.pathname.startsWith('/wishes/');
     if (!wishes && (request.method !== 'GET' || !['/', '/data'].includes(url.pathname))) return text(404, 'not found');

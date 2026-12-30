@@ -36,11 +36,8 @@ internal data class Wish(val id: String, val text: String, val lang: String, val
 }
 
 /** What the server's answer means. Only "this isn't a wish" is final; a limit, an old server or no connection are tried again later. */
-internal fun outcome(status: Int, body: String): Sent = when (status) {
-    201 -> runCatching { JSONObject(body).optInt("issue") }.getOrDefault(0).let { if (it > 0) Sent.Issue(it) else Sent.ToAuthor }
+internal fun outcome(status: Int): Sent = when (status) {
+    201 -> Sent.ToAuthor
     400 -> Sent.Refused
     else -> Sent.Later
 }
-
-/** Whether the server took the wish as the author's; an answer that can't be read doesn't unlink the TV. */
-internal fun isAuthor(body: String): Boolean = runCatching { JSONObject(body).optBoolean("author", true) }.getOrDefault(true)
