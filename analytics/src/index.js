@@ -1,7 +1,9 @@
 // POST /count  the app adds to the counters
 // GET  /       the page with the numbers (password: the DASHBOARD_PASSWORD secret, any user name)
 // GET  /data   the numbers for it
+// /wish, /wishes…   wishes said in the app, see wishes.js
 import { rows } from './events.js';
+import { manage, wish } from './wishes.js';
 import page from './dashboard.html';
 
 const TABLE = `CREATE TABLE IF NOT EXISTS counts (
@@ -23,9 +25,9 @@ async function table(db) {
 }
 
 /** The sender's address only limits how often it may ask. It is not stored or logged. */
-async function tooOften(request, env, what) {
-  if (!env.LIMITER) return false;
-  const { success } = await env.LIMITER.limit({ key: `${what}:${request.headers.get('CF-Connecting-IP')}` });
+async function tooOften(request, env, what, limiter = env.LIMITER) {
+  if (!limiter) return false;
+  const { success } = await limiter.limit({ key: `${what}:${request.headers.get('CF-Connecting-IP')}` });
   return !success;
 }
 
@@ -84,10 +86,17 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/count') return request.method === 'POST' ? count(request, env) : text(405, 'POST only');
-    if (request.method !== 'GET' || !['/', '/data'].includes(url.pathname)) return text(404, 'not found');
+    if (url.pathname === '/wish') {
+      if (request.method !== 'POST') return text(405, 'POST only');
+      if (await tooOften(request, env, 'wish', env.WISH_LIMITER)) return text(429, 'too often');
+      return wish(request, env);
+    }
+    const wishes = url.pathname === '/wishes' || url.pathname.startsWith('/wishes/');
+    if (!wishes && (request.method !== 'GET' || !['/', '/data'].includes(url.pathname))) return text(404, 'not found');
     if (!env.DASHBOARD_PASSWORD) return text(503, 'Set a password first: npx wrangler secret put DASHBOARD_PASSWORD');
     if (await tooOften(request, env, 'page')) return text(429, 'too often');
     if (!(await allowed(request, env))) return text(401, 'password needed', { 'WWW-Authenticate': 'Basic realm="Torrento Drive", charset="UTF-8"' });
+    if (wishes) return manage(url.pathname, request, env);
     if (url.pathname === '/data') return data(url, env);
     return new Response(page, {
       headers: {

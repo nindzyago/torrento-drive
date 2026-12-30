@@ -69,9 +69,18 @@ private const val SHOW_RESULT_MS = 1200L
 /**
  * Our own listening screen instead of Google's dialog: shows whether audio arrives (level bar) and what was heard,
  * and retries once on an empty result, since on some boxes the first start of the remote's mic gets lost.
+ * [language] is what is being spoken; changing it starts listening over. [ready] invites to speak; [showSearch] shows the
+ * search query made of the phrase; [below] goes under the level bar's text (not once the phrase is recognized).
  */
 @Composable
-fun ListeningScreen(warmup: VoiceWarmup, onResult: (String) -> Unit, onCancel: () -> Unit) {
+fun ListeningScreen(
+    warmup: VoiceWarmup,
+    onResult: (String) -> Unit,
+    language: String = java.util.Locale.getDefault().toLanguageTag(),
+    ready: String = stringResource(R.string.listen_ready),
+    showSearch: Boolean = true,
+    below: (@Composable () -> Unit)? = null,
+) {
     val context = LocalContext.current
     val result by rememberUpdatedState(onResult)
     var phase by remember { mutableStateOf(Phase.Warming) }
@@ -149,7 +158,13 @@ fun ListeningScreen(warmup: VoiceWarmup, onResult: (String) -> Unit, onCancel: (
         }
     }
 
-    LaunchedEffect(session) {
+    // another language: the attempts start over too
+    var spoken by remember { mutableStateOf(language) }
+    LaunchedEffect(session, language) {
+        if (spoken != language) {
+            spoken = language
+            attempt = 1
+        }
         phase = Phase.Warming
         level = 0f
         maxLevel = -10f
@@ -162,7 +177,7 @@ fun ListeningScreen(warmup: VoiceWarmup, onResult: (String) -> Unit, onCancel: (
         recognizer.startListening(
             Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, java.util.Locale.getDefault().toLanguageTag())
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
                 .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
                 // don't cut off early: people don't start speaking right away and they pause
@@ -188,7 +203,7 @@ fun ListeningScreen(warmup: VoiceWarmup, onResult: (String) -> Unit, onCancel: (
         Text(
             when (phase) {
                 Phase.Warming -> stringResource(if (attempt > 1) R.string.listen_retry else R.string.listen_warming)
-                Phase.Ready -> stringResource(R.string.listen_ready)
+                Phase.Ready -> ready
                 Phase.Speaking -> stringResource(R.string.listen_speaking)
                 Phase.Recognizing -> stringResource(R.string.listen_recognizing)
                 Phase.Done -> stringResource(R.string.listen_done)
@@ -211,7 +226,7 @@ fun ListeningScreen(warmup: VoiceWarmup, onResult: (String) -> Unit, onCancel: (
         }
         Spacer(Modifier.height(24.dp))
         Text(partial.ifEmpty { " " }, fontSize = Type.Title, color = Color.White)
-        if (phase == Phase.Done) {
+        if (phase == Phase.Done && showSearch) {
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.listen_searching, SearchQuery.parse(partial).label), fontSize = Type.Caption, color = Palette.AccentSoft)
         }
@@ -229,6 +244,10 @@ fun ListeningScreen(warmup: VoiceWarmup, onResult: (String) -> Unit, onCancel: (
             fontSize = Type.Caption,
             color = Muted,
         )
+        if (below != null && phase != Phase.Done) {
+            Spacer(Modifier.height(24.dp))
+            below()
+        }
     }
 }
 

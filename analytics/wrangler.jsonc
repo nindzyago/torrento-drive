@@ -9,5 +9,10 @@
   "observability": { "enabled": false },
   // no id: the first deploy creates the database
   "d1_databases": [{ "binding": "DB" }],
-  "ratelimits": [{ "name": "LIMITER", "namespace_id": "7301", "simple": { "limit": 30, "period": 60 } }]
+  // where wishes become issues
+  "vars": { "GITHUB_REPO": "nindzyago/torrento-drive" },
+  "ratelimits": [
+    { "name": "LIMITER", "namespace_id": "7301", "simple": { "limit": 30, "period": 60 } },
+    { "name": "WISH_LIMITER", "namespace_id": "7302", "simple": { "limit": 5, "period": 60 } }
+  ]
 }

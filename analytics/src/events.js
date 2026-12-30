@@ -1,5 +1,6 @@
 // Everything the app may count. The server drops any event, property or value that isn't described here,
 // so free text (queries, titles, addresses) can't end up in the database even by mistake.
+export const VERSION = /^\d+(\.\d+){1,3}$/;
 const word = /^[A-Za-z0-9_.:/+-]{1,64}$/;
 
 export const EVENTS = {
@@ -29,7 +30,7 @@ const MAX_COUNT = 1000;
 
 /** The request as rows to add up, or null if it isn't one of ours. Unknown events are skipped: an app may be newer than the server. */
 export function rows(body) {
-  if (!body || typeof body.version !== 'string' || !/^\d+(\.\d+){1,3}$/.test(body.version)) return null;
+  if (!body || typeof body.version !== 'string' || !VERSION.test(body.version)) return null;
   if (!Array.isArray(body.events) || body.events.length > MAX_EVENTS) return null;
   return body.events.flatMap((e) => {
     const allowed = e && Object.hasOwn(EVENTS, e.name) ? EVENTS[e.name] : null;

@@ -44,11 +44,24 @@
   svg g:hover .hit { fill: var(--line); opacity: .5; }
   .tip { position: absolute; top: 0; pointer-events: none; background: var(--text); color: var(--card); font-size: 13px; padding: 4px 8px; border-radius: 6px; white-space: nowrap; transform: translateX(-50%); }
   .empty { color: var(--muted); }
+  nav { display: flex; gap: 6px; margin-bottom: 20px; }
+  [hidden] { display: none !important; }
+  .wish { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .wish:last-child { border: 0; }
+  .wish p { margin: 0; overflow-wrap: anywhere; }
+  .wish .hint { margin: 2px 0 0; }
+  .wish.done p { color: var(--muted); }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  a.button { font-size: 14px; color: var(--text); text-decoration: none; border: 1px solid var(--bar); border-radius: 8px; padding: 6px 12px; }
+  .problem { color: var(--bad); font-size: 14px; margin: 0 0 14px; }
+  @media (max-width: 760px) { .wish { grid-template-columns: minmax(0, 1fr); } }
 </style>
 </head>
 <body>
 <main>
   <header><h1>Torrento Drive · аналитика</h1><div class="ranges" id="ranges"></div></header>
+  <nav><button id="tab-stats">Статистика</button><button id="tab-wishes">Пожелания</button></nav>
+  <div class="grid" id="wishes" hidden></div>
   <div class="grid" id="grid"><p class="empty">Загружаю…</p></div>
 </main>
 <script>
@@ -208,6 +221,86 @@ for (const [days, label] of [[7, '7 дней'], [30, '30 дней'], [90, '90 д
   document.getElementById('ranges').append(b);
 }
 load(30);
+
+// wishes said in the app: people's own words, so they only ever go in as text
+const wishesBox = document.getElementById('wishes');
+const LANGS = { ru: 'русский', en: 'английский' };
+const PROBLEMS = { 'too often': 'Слишком много запросов. Подожди минуту.' };
+
+async function ask(path, body) {
+  const r = await fetch(path, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const raw = await r.text();
+  let got;
+  try { got = JSON.parse(raw); } catch { got = { error: raw }; }
+  if (!r.ok) throw new Error(PROBLEMS[got.error] ?? `Не получилось: ${got.error}`);
+  return got;
+}
+
+function wishRow(w) {
+  const problem = el('p', { className: 'problem', hidden: true });
+  const info = [LANGS[w.lang] ?? w.lang, 'версия ' + w.version, new Date(w.created).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })].join(' · ');
+  const actions = el('div', { className: 'actions' });
+  const run = async (work) => {
+    for (const b of actions.querySelectorAll('button')) b.disabled = true;
+    problem.hidden = true;
+    try { await work(); } catch (e) { problem.textContent = e.message; problem.hidden = false; }
+    for (const b of actions.querySelectorAll('button')) b.disabled = false;
+  };
+  const act = (label, work) => actions.append(el('button', { textContent: label, onclick: () => run(work) }));
+  const row = el('div', { className: w.done ? 'wish done' : 'wish' }, el('div', {}, el('p', { textContent: w.text }), el('p', { className: 'hint', textContent: info }), problem), actions);
+  const mark = async (done) => {
+    await ask('/wishes/done', { id: w.id, done });
+    row.replaceWith(wishRow({ ...w, done }));
+    waiting(done ? -1 : 1);
+  };
+  if (w.done) act('Вернуть', () => mark(false));
+  else {
+    actions.append(el('a', { className: 'button', href: w.form, target: '_blank', rel: 'noreferrer', textContent: 'В GitHub', onclick: () => { run(() => mark(true)); } }));
+    act('Разобрано', () => mark(true));
+  }
+  let sure = false;
+  act('Удалить', async () => {
+    const button = actions.lastChild;
+    if (!sure) { sure = true; button.textContent = 'Точно удалить?'; return; }
+    await ask('/wishes/delete', { id: w.id });
+    row.remove();
+    if (!w.done) waiting(-1);
+  });
+  return row;
+}
+
+let waitingNow = 0;
+function waiting(change) {
+  waitingNow += change;
+  document.getElementById('tab-wishes').textContent = waitingNow ? `Пожелания · ${waitingNow}` : 'Пожелания';
+}
+
+async function loadWishes() {
+  try {
+    const data = await ask('/wishes');
+    waiting(data.waiting - waitingNow);
+    const list = el('section', { className: 'wide' }, el('h2', { textContent: 'Пожелания из приложения' }),
+      el('p', { className: 'hint', textContent: 'Видишь их только ты. «В GitHub» открывает готовый issue: проверь текст и нажми там Create, после этого его увидят все.' }));
+    if (data.wishes.length) list.append(...data.wishes.map((w) => wishRow(w)));
+    else list.append(el('p', { className: 'empty', textContent: 'Пока ничего нет.' }));
+    wishesBox.replaceChildren(list);
+  } catch (e) {
+    wishesBox.replaceChildren(el('p', { className: 'empty', textContent: `${e.message} Обнови страницу.` }));
+  }
+}
+
+function openTab() {
+  const wishes = location.hash === '#wishes';
+  wishesBox.hidden = !wishes;
+  grid.hidden = document.getElementById('ranges').hidden = wishes;
+  document.getElementById('tab-wishes').setAttribute('aria-pressed', wishes);
+  document.getElementById('tab-stats').setAttribute('aria-pressed', !wishes);
+}
+document.getElementById('tab-wishes').onclick = () => { location.hash = 'wishes'; };
+document.getElementById('tab-stats').onclick = () => { location.hash = ''; };
+addEventListener('hashchange', openTab);
+openTab();
+loadWishes();
 </script>
 </body>
 </html>

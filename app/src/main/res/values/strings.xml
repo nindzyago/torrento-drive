@@ -226,4 +226,19 @@
     <string name="log_stall">waited for data</string>
     <string name="log_crash">app crashed</string>
     <string name="log_clear">Clear the log</string>
+    <string name="wish">Say what the app is missing</string>
+    <string name="wish_ready">What is the app missing?</string>
+    <string name="wish_review">This is what I heard</string>
+    <string name="wish_what">This text, its language and the app’s version go to the author. If the author likes the idea, the text may appear publicly on GitHub.</string>
+    <string name="wish_send">Send</string>
+    <string name="wish_sending">Sending…</string>
+    <string name="wish_add">Add more</string>
+    <string name="wish_again">Start over</string>
+    <string name="wish_sent">Thank you, sent</string>
+    <string name="wish_sent_author">The author will read it.</string>
+    <string name="wish_later">Saved</string>
+    <string name="wish_later_why">It can’t be sent right now. The app will send it by itself on a later start.</string>
+    <string name="wish_refused">Couldn’t send it</string>
+    <string name="wish_refused_why">The server did not accept this text. Try saying it differently.</string>
+    <string name="wish_close">Done</string>
 </resources>

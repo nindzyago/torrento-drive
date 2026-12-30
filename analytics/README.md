@@ -1,10 +1,12 @@
-# Anonymous usage counters
+# Anonymous usage counters and wishes
 
 A small Cloudflare Worker with a D1 database: the app adds to counters, the author opens a page with the numbers.
 What is counted and what never is: [PRIVACY.md](../PRIVACY.md).
 
 The database is one table: day, event, app version, a few fixed words, and how many times. There is no row per device,
 per launch or per person, so nobody's history can be put together from it.
+
+The same Worker takes the wishes people say in the app (`src/wishes.js`). They wait on the page's **Пожелания** tab.
 
 ## Setting it up
 
@@ -25,6 +27,17 @@ Releases of this repository send to the address in `.github/workflows/release.ym
 counters of its own. Every other build (debug, `tools/lan.sh`) has none, unless built with `-PmetricsUrl=<the address>/count`.
 
 The first deploy may write the database's id into `wrangler.jsonc`: commit it, it is not a secret.
+
+### Wishes
+
+No key to GitHub is needed. There are two ways to go through the wishes:
+
+- on the page: **В GitHub** opens GitHub's form for a new issue, filled in, in your own browser;
+- in Claude Code, on the computer where `npx wrangler login` was done: ask what wishes there are. It uses `npm run wishes`
+  (the list) and `npm run wishes -- done 12` (number 12 is dealt with), see `.claude/skills/wishes`.
+
+A fork changes `GITHUB_REPO` in `wrangler.jsonc`. The app finds the server by the counters' address, so deploy the server
+before the release that has wishes. Strangers can send 100 wishes a day altogether.
 
 ## Working on it
 

@@ -17,13 +17,23 @@ and what fails. They are on by default. **Settings → About** turns them off: f
 - use of voice search, settings, updates, another player, audio tracks and subtitles;
 - crashes: the kind of error and the line of the app's code.
 
-**Never sent:** what you search for, titles, links or hashes of releases, file names, watch history, accounts, the
+**Never sent with the statistics:** what you search for, titles, links or hashes of releases, file names, watch history, accounts, the
 device's model or any identifier.
 
 The counters are added up in one table, with no record per device or person. They go to a server the author runs on
 Cloudflare. As with any request, the server sees your IP address while it answers; the app's server uses it only to limit how
 often one address may send, and neither stores nor logs it. The code is in [analytics/](analytics) and in
 [metrics/](app/src/main/java/io/github/nindzyago/torrentodrive/metrics).
+
+## Wishes
+
+The light bulb on the home screen lets you say what the app is missing. Only when you press **Send**, and whether or not the
+statistics are on, the app sends the recognized text, its language and the app's version. It sends no recording and no device
+identifier. As in voice search, the speech itself is recognized by your device's speech service, usually Google's.
+
+The text is stored on the same server, where only the author reads it, also with the help of Claude, an AI assistant. The author may publish it as an
+[issue](https://github.com/nindzyago/torrento-drive/issues) in this public repository, so don't say anything personal. If a
+wish can't be sent, it is kept on the device and sent on a later start.
 
 Questions: [open an issue](https://github.com/nindzyago/torrento-drive/issues).
 
@@ -44,11 +54,21 @@ Questions: [open an issue](https://github.com/nindzyago/torrento-drive/issues).
 - использование голосового поиска, настроек, обновления, другого плеера, аудиодорожек и субтитров;
 - падения: тип ошибки и строка кода приложения.
 
-**Никогда не отправляются:** что ты ищешь, названия, ссылки и хеши раздач, имена файлов, история просмотра, аккаунты, модель
+**Никогда не отправляются со статистикой:** что ты ищешь, названия, ссылки и хеши раздач, имена файлов, история просмотра, аккаунты, модель
 устройства и любые идентификаторы.
 
 Счётчики складываются в одну таблицу, где нет записей об отдельных устройствах или людях. Они уходят на сервер автора в
 Cloudflare. Как при любом запросе, сервер видит IP-адрес, пока отвечает. Он нужен только для того, чтобы ограничить частоту
 запросов, и не сохраняется и не пишется в журнал.
+
+## Пожелания
+
+Лампочка на главном экране позволяет сказать, чего не хватает в приложении. Только после нажатия **Отправить**, и независимо от
+того, включена ли статистика, приложение отправляет распознанный текст, его язык и версию приложения. Запись голоса и
+идентификаторы устройства не отправляются. Саму речь, как и в голосовом поиске, распознаёт служба на устройстве, обычно от Google.
+
+Текст хранится на том же сервере, и читает его только автор, в том числе с помощью ИИ-помощника Claude. Автор может опубликовать его как
+[issue](https://github.com/nindzyago/torrento-drive/issues) в этом открытом репозитории, поэтому не говори ничего личного. Если
+отправить не получилось, пожелание хранится на устройстве и уходит при одном из следующих запусков.
 
 Вопросы: [открой issue](https://github.com/nindzyago/torrento-drive/issues).

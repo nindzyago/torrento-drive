@@ -105,6 +105,7 @@ import io.github.nindzyago.torrentodrive.trackers.RutrackerWeb
 import io.github.nindzyago.torrentodrive.trackers.TorrentDetails
 import io.github.nindzyago.torrentodrive.trackers.TorrentItem
 import io.github.nindzyago.torrentodrive.SectionSwitches
+import io.github.nindzyago.torrentodrive.wishes.Wishes
 import io.github.nindzyago.torrentodrive.Shelves
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -120,6 +121,8 @@ private sealed interface Screen {
     data object Home : Screen
     data object Settings : Screen
     data object Listening : Screen
+    /** Saying a wish for the app. */
+    data object Wish : Screen
     data class Results(
         val query: SearchQuery,
         val items: List<TorrentItem>? = null,
@@ -314,6 +317,7 @@ fun App(
     }
 
     LaunchedEffect(Unit) { updates.check()?.let { update = UpdateState(it) } }
+    LaunchedEffect(Unit) { Wishes.sendWaiting() }
     // new and popular shelves: from disk at once, then refreshed if older than three hours; again after a sign-in
     LaunchedEffect(rutracker.user.value) {
         Connection.awaitReady()
@@ -362,7 +366,16 @@ fun App(
         screen = Screen.Player(Screen.Files(null, item, hash = DEMO_HASH, files = files), files.first())
     }
     // without the permission there's no warmup, but we still try recognition
-    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { screen = Screen.Listening }
+    var listenFor by remember { mutableStateOf<Screen>(Screen.Listening) }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { screen = listenFor }
+    fun listen(target: Screen) {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            screen = target
+        } else {
+            listenFor = target
+            micPermission.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
 
     BackHandler(enabled = loginOpen) { rutracker.cancelLogin() }
     BackHandler(enabled = screen != Screen.Home && !challenge && !loginOpen) {
@@ -413,7 +426,7 @@ fun App(
                       onExit = { screen = from },
                   )
               } else {
-              Backdrop(dense = screen != Screen.Home && screen != Screen.Listening)
+              Backdrop(dense = screen != Screen.Home && screen != Screen.Listening && screen != Screen.Wish)
               when (val s = screen) {
                   is Screen.Files -> PosterBackdrop(s.poster)
                   is Screen.Loading -> PosterBackdrop(s.from.poster)
@@ -426,13 +439,8 @@ fun App(
                         onUpdate = { installUpdate() },
                         signedIn = trackers.filter { it.requiresSignIn && it.isSignedIn }.map { it.name },
                         history = history.entries,
-                        onVoice = {
-                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                                screen = Screen.Listening
-                            } else {
-                                micPermission.launch(Manifest.permission.RECORD_AUDIO)
-                            }
-                        },
+                        onVoice = { listen(Screen.Listening) },
+                        onWish = { listen(Screen.Wish) },
                         searches = searches,
                         onSearch = { q, src -> search(q, src) },
                         unreachable = trackers.filter { switches.isOn(it) && Connection.reach[it.id]?.let { r -> r.method == null } == true }.map { it.name },
@@ -460,7 +468,8 @@ fun App(
                             open(null, item)
                         },
                     )
-                    Screen.Listening -> ListeningScreen(warmup, onResult = { search(it, QuerySource.Voice) }, onCancel = { screen = Screen.Home })
+                    Screen.Listening -> ListeningScreen(warmup, onResult = { search(it, QuerySource.Voice) })
+                    Screen.Wish -> WishScreen(warmup, onClose = { screen = Screen.Home })
                     Screen.Settings -> SettingsScreen(
                         trackers = trackers,
                         switches = switches,
@@ -534,6 +543,7 @@ private fun HomeScreen(
     history: List<WatchEntry>,
     searches: SearchHistory,
     onVoice: () -> Unit,
+    onWish: () -> Unit,
     onSearch: (String, QuerySource) -> Unit,
     onSettings: () -> Unit,
     onResume: (WatchEntry) -> Unit,
@@ -610,6 +620,10 @@ private fun HomeScreen(
                         else -> stringResource(R.string.update_available, update.update.version)
                     }
                     TvButton(label, onUpdate, Modifier.focusRequester(updateFocus), icon = Icon.Download)
+                    Spacer(Modifier.width(12.dp))
+                }
+                if (Wishes.available) {
+                    TvIconButton(Icon.Bulb, stringResource(R.string.wish), onWish)
                     Spacer(Modifier.width(12.dp))
                 }
                 TvIconButton(Icon.Gear, stringResource(R.string.settings), onSettings, Modifier.focusRequester(settingsFocus))

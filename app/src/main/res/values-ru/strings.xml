@@ -239,4 +239,19 @@
     <string name="log_stall">ждал данные</string>
     <string name="log_crash">сбой приложения</string>
     <string name="log_clear">Очистить журнал</string>
+    <string name="wish">Сказать, чего не хватает в приложении</string>
+    <string name="wish_ready">Чего не хватает в приложении?</string>
+    <string name="wish_review">Вот что я расслышал</string>
+    <string name="wish_what">Автору уйдут этот текст, его язык и версия приложения. Если идея понравится, текст может появиться в открытом доступе на GitHub.</string>
+    <string name="wish_send">Отправить</string>
+    <string name="wish_sending">Отправляю…</string>
+    <string name="wish_add">Дополнить</string>
+    <string name="wish_again">Заново</string>
+    <string name="wish_sent">Спасибо, отправлено</string>
+    <string name="wish_sent_author">Автор прочитает.</string>
+    <string name="wish_later">Сохранено</string>
+    <string name="wish_later_why">Сейчас отправить не получается. Приложение отправит само при одном из следующих запусков.</string>
+    <string name="wish_refused">Не получилось отправить</string>
+    <string name="wish_refused_why">Сервер не принял этот текст. Попробуй сказать иначе.</string>
+    <string name="wish_close">Готово</string>
 </resources>
