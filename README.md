@@ -74,6 +74,7 @@ Or download `torrento-drive.apk` from
 - **Release screen**: poster, plot, year, country, genre, director, cast, translation and quality
   from the release's own page, the torrent's seeds, size and speed, then the episodes. Nothing
   starts by itself: press **Watch** (or **Continue · episode N**).
+- **Favourites**: hold OK on a film to keep it; sort them into lists of your own if you like.
 - **Continue watching** with posters taken from the release description.
 - **Films and series** on screens of their own beside Search: popular and new releases of all trackers
   together. *Settings → Home screen* adds cartoons, anime and more, or leaves only Search.

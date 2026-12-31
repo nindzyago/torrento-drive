@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0
 
 - Favourites: hold OK on a film, or press the heart on its page, and it is kept behind the heart at the top. Those who want can
   sort favourites into lists of their own ("For kids", "Watch later"…); without lists there is just one shelf of films.
