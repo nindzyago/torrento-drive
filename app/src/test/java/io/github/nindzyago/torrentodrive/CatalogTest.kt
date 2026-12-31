@@ -19,7 +19,16 @@ class CatalogTest {
         listOf("Телевизор", "Спорт и Здоровье").forEach { assertEquals(it, CatalogKind.Other, kind(it)) }
     }
 
-    @Test fun whatIsNotVideoIsNeverAmongFilms() = assertEquals(CatalogKind.Other, kind("Книги о кино", video = false))
+    @Test fun hdCopiesSwitchedOnJoinTheirKind() {
+        assertEquals(CatalogKind.Series, kind("Зарубежные сериалы (HD Video)", video = false))
+        assertEquals(CatalogKind.Documentaries, kind("Документальные (HD Video)", video = false))
+        assertEquals(CatalogKind.Films, kind("UHD Video", video = false))
+    }
+
+    @Test fun whatIsNotVideoIsNeverAmongFilms() {
+        listOf("Книги о кино", "Кино, театр, ТВ, мультипликация, цирк", "Спортивные турниры, фильмы и передачи", "Игры для Windows", "Софт")
+            .forEach { assertEquals(it, CatalogKind.Other, kind(it, video = false)) }
+    }
 
     @Test fun onlyFilmsAndSeriesAreOnAtFirst() =
         assertEquals(listOf(CatalogKind.Films, CatalogKind.Series), CatalogKind.entries.filter { it.onByDefault })

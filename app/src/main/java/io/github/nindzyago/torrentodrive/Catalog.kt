@@ -23,13 +23,19 @@ enum class CatalogKind(@param:StringRes val title: Int, val onByDefault: Boolean
             Cartoons to Regex("мульт|cartoon|animat"),
             Documentaries to Regex("документал|научно-поп|documentar"),
             Series to Regex("сериал|series|tv show"),
-            Films to Regex("кино|фильм|movie|film"),
+            Films to Regex("кино|фильм|movie|film|hd video|dvd video"),
         )
 
-        /** By the section's name; sport, television, games and whatever else has no screen of its own is [Other]. */
+        /** About films or named like them, but not films: only for sections that are off until someone switches them on. */
+        private val notVideo = Regex("книг|журнал|игр|музык|саундтрек|театр|спорт|обуч|курс|трейлер|book|game|music|sport")
+
+        /**
+         * By the section's name; sport, television, games and whatever else has no screen of its own is [Other].
+         * HD and DVD copies aren't [TrackerSection.video], but once switched on they belong with the rest of their kind.
+         */
         fun of(section: TrackerSection): CatalogKind {
             val title = section.title.lowercase()
-            return if (!section.video) Other else words.firstOrNull { it.second.containsMatchIn(title) }?.first ?: Other
+            return if (!section.video && notVideo.containsMatchIn(title)) Other else words.firstOrNull { it.second.containsMatchIn(title) }?.first ?: Other
         }
     }
 }
