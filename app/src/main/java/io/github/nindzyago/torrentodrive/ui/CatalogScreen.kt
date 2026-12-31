@@ -1,0 +1,202 @@
+package io.github.nindzyago.torrentodrive.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
+import androidx.tv.material3.Text
+import io.github.nindzyago.torrentodrive.CatalogKind
+import io.github.nindzyago.torrentodrive.R
+import io.github.nindzyago.torrentodrive.trackers.Browse
+import io.github.nindzyago.torrentodrive.trackers.TorrentItem
+import kotlinx.coroutines.launch
+
+/** Where to put focus when coming back to the catalogue from a release opened there. */
+internal data class CatalogReturn(val kind: CatalogKind, val browse: Browse, val itemKey: String)
+
+/** What the catalogue's screens show. */
+internal class CatalogView(
+    val row: (CatalogKind, Browse) -> List<TorrentItem>,
+    val loading: Boolean,
+    /** Above the rows: sign-in needed, refresh failed. */
+    val notes: List<String>,
+    val poster: (TorrentItem) -> String?,
+    val askPoster: (TorrentItem) -> Unit,
+)
+
+private val PosterSize = DpSize(136.dp, 204.dp)
+
+/** The height of the screen's title above the first row. */
+private val TitleRoom = 60.dp
+
+/**
+ * The names of the screens, at the top of all of them. Focusing a name is enough to go there; Down or OK goes into the screen.
+ * Focus coming from below or from the side lands on the open screen's name, so that it never turns the page by accident.
+ * [selectedNow] is asked at that very moment: Back changes the screen and moves focus here before anything is redrawn.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+internal fun ScreenTabs(names: List<String>, selectedNow: () -> Int, focus: List<FocusRequester>, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+    val focusManager = LocalFocusManager.current
+    val selected = selectedNow()
+    Row(
+        modifier
+            .focusProperties { enter = { focus.getOrNull(selectedNow()) ?: FocusRequester.Default } }
+            .focusGroup()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        names.forEachIndexed { i, name ->
+            var focused by remember { mutableStateOf(false) }
+            Text(
+                name,
+                fontSize = Type.Caption,
+                fontWeight = FontWeight.SemiBold,
+                color = if (focused) Palette.Text else if (i == selected) Palette.Bg else Palette.Muted,
+                maxLines = 1,
+                modifier = Modifier
+                    .focusRequester(focus[i])
+                    .focusProperties { if (i == 0) left = FocusRequester.Cancel }
+                    .onFocusChanged {
+                        focused = it.isFocused
+                        if (it.isFocused) onSelect(i)
+                    }
+                    .clip(RoundedCornerShape(50))
+                    .background(if (focused) Palette.Accent else if (i == selected) Palette.Text else Color.Transparent)
+                    .clickable { focusManager.moveFocus(FocusDirection.Down) }
+                    .padding(horizontal = 16.dp, vertical = 7.dp),
+            )
+        }
+    }
+}
+
+/** One screen of the catalogue: its name, a row of popular releases and a row of new ones. */
+@Composable
+internal fun CatalogPage(
+    kind: CatalogKind,
+    view: CatalogView,
+    restore: CatalogReturn?,
+    onRestored: () -> Unit,
+    onOpen: (TorrentItem, CatalogReturn) -> Unit,
+) {
+    val rows by remember(view, kind) {
+        derivedStateOf { listOf(Browse.Popular, Browse.New).map { it to view.row(kind, it) }.filter { it.second.isNotEmpty() } }
+    }
+    val restoreRow = remember { rows.indexOfFirst { it.first == restore?.browse } }
+    // the title with the notes is the list's first item
+    val column = rememberLazyListState(initialFirstVisibleItemIndex = if (restoreRow > 0) restoreRow + 1 else 0)
+    val scope = rememberCoroutineScope()
+    LazyColumn(state = column, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp)) {
+        item(key = "title") {
+            Column(Modifier.padding(horizontal = ScreenGutter)) {
+                Text(stringResource(kind.title), fontSize = Type.Display, fontWeight = FontWeight.Bold, color = Palette.Text, letterSpacing = (-0.3).sp)
+                view.notes.forEach { Text(it, fontSize = Type.Caption, color = Palette.Warn) }
+                if (rows.isEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(stringResource(if (view.loading) R.string.shelves_loading else R.string.shelves_empty), fontSize = Type.Caption, color = Palette.Muted)
+                }
+            }
+        }
+        itemsIndexed(rows, key = { _, r -> r.first }) { i, (browse, items) ->
+            // the row in focus is in view whole, with its name and the films' titles; with the first one the screen's title comes back too
+            val whole = remember { BringIntoViewRequester() }
+            var size by remember { mutableStateOf(Size.Zero) }
+            val above = with(LocalDensity.current) { if (i == 0) TitleRoom.toPx() else 0f }
+            Column(
+                Modifier.bringIntoViewRequester(whole).onSizeChanged { size = it.toSize() }.padding(top = 12.dp).onFocusChanged {
+                    if (it.hasFocus) scope.launch { whole.bringIntoView(Rect(0f, -above, size.width, size.height)) }
+                },
+            ) {
+                Text(
+                    stringResource(if (browse == Browse.Popular) R.string.shelf_popular else R.string.shelf_new),
+                    fontSize = Type.Caption, fontWeight = FontWeight.SemiBold, color = Palette.Muted,
+                    modifier = Modifier.padding(horizontal = ScreenGutter),
+                )
+                PosterRow(items, view, i == 0, restore?.takeIf { it.browse == browse }?.itemKey, onRestored) { onOpen(it, CatalogReturn(kind, browse, itemKey(it))) }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
+@Composable
+private fun PosterRow(items: List<TorrentItem>, view: CatalogView, firstRow: Boolean, restoreKey: String?, onRestored: () -> Unit, onOpen: (TorrentItem) -> Unit) {
+    val row = rememberLazyListState(initialFirstVisibleItemIndex = remember { items.indexOfFirst { itemKey(it) == restoreKey }.coerceAtLeast(0) })
+    val first = remember { FocusRequester() }
+    LazyRow(
+        state = row,
+        // Up and Down come back to the card left in this row; the first time, Down from the screen's name takes its first card
+        modifier = if (firstRow && row.firstVisibleItemIndex == 0) Modifier.focusRestorer(first) else Modifier.focusRestorer(),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(horizontal = ScreenGutter, vertical = 8.dp),
+    ) {
+        itemsIndexed(items, key = { _, it -> itemKey(it) }) { n, item ->
+            // a poster found for one card must not redraw all the others
+            val poster by remember(view, item) { derivedStateOf { view.poster(item) } }
+            val focus = remember { FocusRequester() }
+            if (itemKey(item) == restoreKey) {
+                LaunchedEffect(Unit) { if (runCatching { focus.requestFocus() }.isSuccess) onRestored() }
+            }
+            PosterCard(item, poster, Modifier.focusRequester(focus).then(if (n == 0) Modifier.focusRequester(first) else Modifier), onAsk = { view.askPoster(item) }) { onOpen(item) }
+        }
+    }
+}
+
+@Composable
+private fun PosterCard(item: TorrentItem, poster: String?, modifier: Modifier, onAsk: () -> Unit, onClick: () -> Unit) {
+    LaunchedEffect(item.link) { onAsk() }
+    val title = shortTitle(item.title)
+    Column(Modifier.width(PosterSize.width)) {
+        TvCard(onClick, modifier) { PosterImage(poster, title, 48.sp, Modifier.width(PosterSize.width).height(PosterSize.height), card = PosterSize) }
+        Spacer(Modifier.height(8.dp))
+        Text(title, fontSize = Type.Caption, fontWeight = FontWeight.Medium, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}

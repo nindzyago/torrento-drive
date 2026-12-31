@@ -89,7 +89,7 @@ interface TrackerProvider {
     suspend fun signOut() {}
 
     /**
-     * Sections that can fill the home screen's "New" and "Popular" shelves, in the tracker's own order.
+     * Sections that can fill the catalogue's popular and new rows, in the tracker's own order.
      * Empty (the default) means the tracker has no shelves.
      */
     val sections: List<TrackerSection> get() = emptyList()

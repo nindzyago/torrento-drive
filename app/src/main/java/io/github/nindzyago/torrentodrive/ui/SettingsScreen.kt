@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,11 +54,14 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import io.github.nindzyago.torrentodrive.ApkInstaller
+import io.github.nindzyago.torrentodrive.CatalogKind
+import io.github.nindzyago.torrentodrive.CatalogSwitches
 import io.github.nindzyago.torrentodrive.R
+import io.github.nindzyago.torrentodrive.SectionSwitches
 import io.github.nindzyago.torrentodrive.connection.ByeDpi
 import io.github.nindzyago.torrentodrive.connection.Connection
-import io.github.nindzyago.torrentodrive.connection.Diagnostics
 import io.github.nindzyago.torrentodrive.connection.ConnectionMethods
+import io.github.nindzyago.torrentodrive.connection.Diagnostics
 import io.github.nindzyago.torrentodrive.lang.AppLanguage
 import io.github.nindzyago.torrentodrive.lang.LanguageWords
 import io.github.nindzyago.torrentodrive.lang.Languages
@@ -66,13 +71,10 @@ import io.github.nindzyago.torrentodrive.playback.LogKind
 import io.github.nindzyago.torrentodrive.playback.PlaybackLog
 import io.github.nindzyago.torrentodrive.trackers.TrackerProvider
 import io.github.nindzyago.torrentodrive.trackers.TrackerSwitches
-import io.github.nindzyago.torrentodrive.SectionSwitches
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class Section { Connection, Trackers, Language, Log, About }
+private enum class Section { Connection, Trackers, Home, Language, Log, About }
 
 /** Settings: sections on the left (focusing one opens it), the section itself on the right. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -81,6 +83,7 @@ internal fun SettingsScreen(
     trackers: List<TrackerProvider>,
     switches: TrackerSwitches,
     sectionSwitches: SectionSwitches,
+    catalogSwitches: CatalogSwitches,
     onSignOut: (TrackerProvider) -> Unit,
     update: UpdateState?,
     onUpdate: () -> Unit,
@@ -106,6 +109,7 @@ internal fun SettingsScreen(
                     NavItem(icon, emoji, title, section == s, Modifier.focusRequester(focus.getValue(s)), dot) { section = s }
                 item(Section.Connection, Icon.Globe, null, stringResource(R.string.settings_connection))
                 item(Section.Trackers, Icon.Search, null, stringResource(R.string.trackers))
+                item(Section.Home, Icon.Grid, null, stringResource(R.string.settings_home))
                 item(Section.Language, null, language.flag, stringResource(R.string.settings_language))
                 item(Section.Log, Icon.Play, null, stringResource(R.string.settings_log))
                 item(Section.About, Icon.Info, null, stringResource(R.string.settings_about))
@@ -117,8 +121,9 @@ internal fun SettingsScreen(
             ) {
                 when (section) {
                     Section.Connection -> ConnectionSection(trackers)
-                    Section.Trackers -> {
-                        TrackersSection(trackers, switches, onSignOut)
+                    Section.Trackers -> TrackersSection(trackers, switches, onSignOut)
+                    Section.Home -> {
+                        CatalogSection(trackers.filter(switches::isOn), sectionSwitches, catalogSwitches)
                         ShelfSections(trackers.filter(switches::isOn), sectionSwitches)
                     }
                     Section.Language -> LanguageSection()
@@ -383,7 +388,37 @@ private fun TrackersSection(trackers: List<TrackerProvider>, switches: TrackerSw
     }
 }
 
-/** Which sections of each tracker fill the home screen's New and Popular shelves. */
+/** Which screens stand beside Search, and which trackers' sections each is made of. */
+@Composable
+private fun CatalogSection(trackers: List<TrackerProvider>, sections: SectionSwitches, switches: CatalogSwitches) {
+    SectionHeader(stringResource(R.string.settings_home), stringResource(R.string.settings_home_hint))
+    CatalogKind.entries.forEach { kind ->
+        val on = switches.isOn(kind)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(Palette.Surface, Radius.M)
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Switch(on) { switches.toggle(kind) }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(kind.title), fontSize = Type.Body, fontWeight = FontWeight.SemiBold, color = if (on) Palette.Text else Palette.Muted)
+                val from = trackers.mapNotNull { t ->
+                    t.sections.filter { sections.isOn(t, it) && CatalogKind.of(it) == kind }.takeIf { it.isNotEmpty() }
+                        ?.let { s -> t.name + ": " + s.joinToString(", ") { it.title } }
+                }
+                Text(
+                    if (from.isEmpty()) stringResource(R.string.settings_home_nothing) else from.joinToString(" · "),
+                    fontSize = Type.Caption, color = Palette.Muted, lineHeight = Type.CaptionLine,
+                )
+            }
+        }
+    }
+}
+
+/** Which sections of each tracker the catalogue is made of. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ShelfSections(trackers: List<TrackerProvider>, switches: SectionSwitches) {

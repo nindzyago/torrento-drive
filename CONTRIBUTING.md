@@ -45,16 +45,17 @@ Trackers live in `app/src/main/java/io/github/nindzyago/torrentodrive/trackers/`
    adb shell am start -n io.github.nindzyago.torrentodrive/.MainActivity --es query "some title"
    ```
 
-### New and popular shelves (optional)
+### New and popular releases (optional)
 
-The home screen's bottom panel has **New** and **Popular** tabs with a shelf per tracker
-section. A tracker takes part by overriding two members of `TrackerProvider`; the app does the
-rest (ten distinct titles per shelf, a three-hour disk cache, posters, settings):
+The screens beside Search (Films, Series and others chosen in settings) show **popular** and **new**
+releases of all trackers. `CatalogKind.of` puts a section on a screen by its title. A tracker takes part
+by overriding two members of `TrackerProvider`; the app does the rest (ten distinct titles per
+section, a three-hour disk cache, posters, settings):
 
 - **`sections`** — the tracker's own sections in its own order, each a
   `TrackerSection(id, title, video)`. `title` is shown as is ("Зарубежные фильмы"); `video`
   sections are on by default, the others (games, software, books) can be switched on in
-  Settings → Trackers. Leave it empty and the tracker simply has no shelves.
+  Settings → Home screen. Leave it empty and the tracker simply has no shelves.
 - **`browse(kind, sections)`** — for `Browse.New` the newest releases of each requested
   section, for `Browse.Popular` the most popular ones, as `section id → items`, best first.
   Return everything the page gives; duplicates of one title are folded by the app.

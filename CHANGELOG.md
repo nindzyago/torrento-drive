@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Films and series have screens of their own beside Search, switched at the top of the home screen: each with a row of popular
+  and a row of new releases, gathered from all trackers, with big posters. The New and Popular tabs at the bottom are gone;
+  "Continue watching" stays there.
+- **Settings → Home screen** chooses the screens: cartoons, anime, documentaries and the rest can be added. With all of them off
+  there is only Search, without the menu.
+
 ## 0.9.1
 
 - New and Popular scroll smoothly on TV boxes. The picture behind the home screen is no longer put together again for every

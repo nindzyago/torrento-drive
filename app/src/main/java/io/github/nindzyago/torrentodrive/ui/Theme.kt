@@ -72,6 +72,9 @@ private const val ButtonFocusScale = 1.05f
 /** Left and right inset of the screens' content from the screen edge (rows that scroll sideways bleed past it on the right). */
 internal val ScreenGutter = 44.dp
 
+/** Top and bottom inset of the screens' content. */
+internal val ScreenInset = 28.dp
+
 internal val Accent = Palette.Accent
 internal val Muted = Palette.Muted
 
