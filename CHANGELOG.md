@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.1
 
 - New and Popular scroll smoothly on TV boxes. The picture behind the home screen is no longer put together again for every
   frame, and posters on cards take a quarter of the memory.
