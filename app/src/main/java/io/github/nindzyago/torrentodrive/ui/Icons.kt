@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Simple 24×24 stroke icons as in the mockups, drawn by hand without an icon library. */
-enum class Icon { Grid, Mic, Search, Play, Pause, Prev, Next, Plus, Lock, ChevronUp, ChevronDown, Download, Gear, Globe, Info, Check, Bulb }
+enum class Icon { Heart, HeartOutline, Grid, Mic, Search, Play, Pause, Prev, Next, Plus, Lock, ChevronUp, ChevronDown, Download, Gear, Globe, Info, Check, Bulb }
 
 @Composable
 fun TvIcon(icon: Icon, color: Color, size: Dp = 20.dp, modifier: Modifier = Modifier) {
@@ -26,6 +26,19 @@ fun TvIcon(icon: Icon, color: Color, size: Dp = 20.dp, modifier: Modifier = Modi
         val stroke = Stroke(width = 2f * u, cap = StrokeCap.Round)
         fun p(x: Float, y: Float) = Offset(x * u, y * u)
         when (icon) {
+            Icon.Heart, Icon.HeartOutline -> {
+                val heart = Path().apply {
+                    moveTo(12f * u, 20f * u)
+                    cubicTo(4f * u, 14.5f * u, 3f * u, 11f * u, 3f * u, 8.8f * u)
+                    cubicTo(3f * u, 6f * u, 5.1f * u, 4f * u, 7.6f * u, 4f * u)
+                    cubicTo(9.4f * u, 4f * u, 11f * u, 5f * u, 12f * u, 6.6f * u)
+                    cubicTo(13f * u, 5f * u, 14.6f * u, 4f * u, 16.4f * u, 4f * u)
+                    cubicTo(18.9f * u, 4f * u, 21f * u, 6f * u, 21f * u, 8.8f * u)
+                    cubicTo(21f * u, 11f * u, 20f * u, 14.5f * u, 12f * u, 20f * u)
+                    close()
+                }
+                if (icon == Icon.Heart) drawPath(heart, color) else drawPath(heart, color, style = stroke)
+            }
             Icon.Grid -> listOf(4f to 4f, 13f to 4f, 4f to 13f, 13f to 13f).forEach { (x, y) -> drawRoundRect(color, p(x, y), Size(7f * u, 7f * u), CornerRadius(1.5f * u), style = stroke) }
             Icon.Mic -> {
                 drawRoundRect(color, p(9f, 3f), Size(6f * u, 11f * u), CornerRadius(3f * u), style = stroke)

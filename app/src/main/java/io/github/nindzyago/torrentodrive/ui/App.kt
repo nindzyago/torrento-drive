@@ -90,6 +90,8 @@ import androidx.tv.material3.darkColorScheme
 import io.github.nindzyago.torrentodrive.ApkInstaller
 import io.github.nindzyago.torrentodrive.CatalogKind
 import io.github.nindzyago.torrentodrive.CatalogSwitches
+import io.github.nindzyago.torrentodrive.Favorite
+import io.github.nindzyago.torrentodrive.Favorites
 import io.github.nindzyago.torrentodrive.Progress
 import io.github.nindzyago.torrentodrive.QuerySource
 import io.github.nindzyago.torrentodrive.R
@@ -132,6 +134,7 @@ private class TrackerSilent(message: String) : Exception(message)
 private sealed interface Screen {
     data object Home : Screen
     data object Settings : Screen
+    data object Favorites : Screen
     data object Listening : Screen
     /** Saying a wish for the app. */
     data object Wish : Screen
@@ -155,7 +158,11 @@ private sealed interface Screen {
         val poster: String? = null,
         /** The torrent page's description and facts, once the tracker answered. */
         val details: TorrentDetails? = null,
-    ) : Screen
+        /** Opened from favourites: Back returns there. */
+        val fromFavorites: Boolean = false,
+    ) : Screen {
+        val back: Screen get() = from ?: if (fromFavorites) Favorites else Home
+    }
     /** Buffering the selected file before launching the player. */
     data class Loading(val from: Files, val file: TorrentFile, val stats: TorrentStats? = null) : Screen
     /** The built-in player; it switches episodes of [from] on its own. */
@@ -184,6 +191,15 @@ fun App(
     val history = remember { WatchHistory(context) }
     val progress = remember { WatchProgress(context) }
     val searches = remember { SearchHistory(context) }
+    val favorites = remember { Favorites(context) }
+    var favoritesPlace by remember { mutableStateOf(FavoritesPlace()) }
+    var favoritesDialog by remember { mutableStateOf<FavoritesDialog?>(null) }
+    /** "Added to favourites" and the like, with whether it was added; gone in a moment. */
+    var notice by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    LaunchedEffect(notice) {
+        delay(2_500)
+        notice = null
+    }
     val warmup = remember { VoiceWarmup() }
     val sectionSwitches = remember { SectionSwitches(context) }
     val catalogSwitches = remember { CatalogSwitches(context) }
@@ -289,8 +305,8 @@ fun App(
     }
 
     /** Opens a torrent; [resumeIndex] starts that file right away (resuming from history); [retry] keeps its poster and details. */
-    fun open(from: Screen.Results?, item: TorrentItem, resumeIndex: Int? = null, retry: Screen.Files? = null) {
-        var files = Screen.Files(from, item, poster = retry?.poster, details = retry?.details)
+    fun open(from: Screen.Results?, item: TorrentItem, resumeIndex: Int? = null, retry: Screen.Files? = null, favorite: Favorite? = null) {
+        var files = Screen.Files(from, item, poster = favorite?.poster ?: retry?.poster, details = retry?.details, fromFavorites = favorite != null || retry?.fromFavorites == true)
         screen = files
         fun update(next: Screen.Files) {
             if ((screen as? Screen.Files)?.item == item) screen = next
@@ -327,6 +343,27 @@ fun App(
             } catch (e: Exception) {
                 if (e !is kotlinx.coroutines.CancellationException) opened(if (e is LoginRequired) "login" else if (e is EngineException) "engine" else "tracker")
                 update(files.copy(error = e.message ?: e.toString()))
+            }
+        }
+    }
+
+    /** OK held on a film, or the heart on its page: into favourites; out again, or into lists once there are any. */
+    fun toggleFavorite(item: TorrentItem, poster: String?) {
+        val known = favorites.data[item]
+        val lists = favorites.data.lists.isNotEmpty()
+        when {
+            known == null -> {
+                favorites.change { it.add(item, poster) }
+                notice = context.getString(if (lists) R.string.favorites_added_lists else R.string.favorites_added) to true
+                if (poster == null) scope.launch {
+                    val provider = trackers.firstOrNull { it.id == item.trackerId } ?: return@launch
+                    runCatching { provider.poster(item) }.getOrNull()?.let { p -> favorites.change { it.withPoster(item, p) } }
+                }
+            }
+            lists -> favoritesDialog = FavoritesDialog.Film(known.key)
+            else -> {
+                favorites.change { it.remove(item) }
+                notice = context.getString(R.string.favorites_removed) to false
             }
         }
     }
@@ -395,7 +432,7 @@ fun App(
     BackHandler(enabled = loginOpen) { rutracker.cancelLogin() }
     BackHandler(enabled = screen != Screen.Home && !challenge && !loginOpen) {
         screen = when (val s = screen) {
-            is Screen.Files -> s.from ?: Screen.Home
+            is Screen.Files -> s.back
             is Screen.Loading -> s.from
             is Screen.Player -> s.from
             else -> Screen.Home
@@ -466,6 +503,10 @@ fun App(
                         onSearch = { q, src -> search(q, src) },
                         unreachable = trackers.filter { switches.isOn(it) && Connection.reach[it.id]?.let { r -> r.method == null } == true }.map { it.name },
                         onSettings = { screen = Screen.Settings },
+                        onFavorites = {
+                            favoritesPlace = FavoritesPlace()
+                            screen = Screen.Favorites
+                        },
                         onResume = { e -> open(null, e.item, e.fileIndex) },
                         progressOf = { e -> progress.get(e.item, e.fileIndex) },
                         backEnabled = !loginOpen && !challenge,
@@ -483,6 +524,8 @@ fun App(
                             },
                             poster = { item -> shelves.posters[itemKey(item)] },
                             askPoster = { item -> shelves.poster(item) },
+                            isFavorite = { item -> favorites.data[item] != null },
+                            onFavorite = { item -> toggleFavorite(item, shelves.posters[itemKey(item)]) },
                         ),
                         catalogReturn = catalogReturn,
                         onCatalogReturnUsed = { catalogReturn = null },
@@ -503,14 +546,22 @@ fun App(
                         onUpdate = { installUpdate() },
                         onCheckUpdates = { updates.check()?.also { update = UpdateState(it) } != null },
                     )
-                    is Screen.Results -> ResultsScreen(s, onOpen = { open(s, it) })
+                    Screen.Favorites -> FavoritesScreen(
+                        favorites, favoritesPlace, { favoritesPlace = it },
+                        onDialog = { favoritesDialog = it },
+                        onOpen = { f -> open(null, f.item, favorite = f) },
+                        onBack = { screen = Screen.Home },
+                    )
+                    is Screen.Results -> ResultsScreen(s, onOpen = { open(s, it) }, isFavorite = { favorites.data[it] != null }, onFavorite = { toggleFavorite(it, null) })
                     is Screen.Files -> ReleaseScreen(
                         Release(s.item, s.poster, s.details, s.files, s.error, s.stats),
                         watched = history.entries.firstOrNull { it.item.trackerId == s.item.trackerId && it.item.link == s.item.link },
                         progressOf = { progress.get(s.item, it.index) },
                         onPlay = { file -> load(s, file) },
                         onRetry = { open(s.from, s.item, retry = s) },
-                        onBack = { screen = s.from ?: Screen.Home },
+                        onBack = { screen = s.back },
+                        favorite = favorites.data[s.item] != null,
+                        onFavorite = { toggleFavorite(s.item, s.poster) },
                     )
                     is Screen.Loading -> LoadingScreen(s, onPlayNow = { startPlayback(s.from, s.file) })
                     is Screen.Player -> Unit
@@ -539,6 +590,8 @@ fun App(
                     }
                 }
             }
+            notice?.let { (text, added) -> Notice(text, added, Modifier.zIndex(3f).align(Alignment.BottomCenter)) }
+            favoritesDialog?.let { d -> FavoritesDialogs(d, favorites, { favoritesDialog = it }, { favoritesPlace = FavoritesPlace(it) }) }
             if (loginOpen || challenge) {
                 CursorPointer(cursor, Modifier.zIndex(4f))
             }
@@ -571,6 +624,7 @@ private fun HomeScreen(
     onWish: () -> Unit,
     onSearch: (String, QuerySource) -> Unit,
     onSettings: () -> Unit,
+    onFavorites: () -> Unit,
     onResume: (WatchEntry) -> Unit,
     progressOf: (WatchEntry) -> Progress?,
     backEnabled: Boolean,
@@ -723,6 +777,8 @@ private fun HomeScreen(
                 TvButton(label, onUpdate, Modifier.focusRequester(updateFocus), icon = Icon.Download)
                 Spacer(Modifier.width(12.dp))
             }
+            TvIconButton(Icon.HeartOutline, stringResource(R.string.favorites), onFavorites)
+            Spacer(Modifier.width(12.dp))
             if (Wishes.available) {
                 TvIconButton(Icon.Bulb, stringResource(R.string.wish), onWish)
                 Spacer(Modifier.width(12.dp))
@@ -784,7 +840,7 @@ private fun TrackerStatus(signedIn: List<String>, unreachable: List<String>, mod
 }
 
 /** Lets the content run past its parent's insets: [sides] to the left and right, [bottom] below. */
-private fun Modifier.bleed(sides: Dp, bottom: Dp) = layout { measurable, constraints ->
+internal fun Modifier.bleed(sides: Dp, bottom: Dp) = layout { measurable, constraints ->
     val x = sides.roundToPx()
     val y = bottom.roundToPx()
     val placeable = measurable.measure(Constraints.fixed(constraints.maxWidth + 2 * x, constraints.maxHeight + y))
@@ -847,7 +903,7 @@ internal fun qualityOf(title: String): Pair<String, Color>? = when {
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun ResultsScreen(s: Screen.Results, onOpen: (TorrentItem) -> Unit) {
+private fun ResultsScreen(s: Screen.Results, onOpen: (TorrentItem) -> Unit, isFavorite: (TorrentItem) -> Boolean, onFavorite: (TorrentItem) -> Unit) {
     val items = s.items.orEmpty()
     var category by remember(s.items) { mutableStateOf<Category?>(null) }
     val counts = remember(s.items) { items.groupingBy { it.category }.eachCount().toList().sortedByDescending { it.second } }
@@ -908,7 +964,7 @@ private fun ResultsScreen(s: Screen.Results, onOpen: (TorrentItem) -> Unit) {
             contentPadding = PaddingValues(vertical = 6.dp, horizontal = 4.dp),
         ) {
             items(shown, key = { "${it.trackerId}:${it.link}" }) { item ->
-                ResultCard(item, onClick = { onOpen(item) }, modifier = if (item === shown.first()) Modifier.focusRequester(firstFocus) else Modifier)
+                ResultCard(item, isFavorite(item), onClick = { onOpen(item) }, onLongClick = { onFavorite(item) }, modifier = if (item === shown.first()) Modifier.focusRequester(firstFocus) else Modifier)
             }
         }
     }
@@ -955,8 +1011,8 @@ private fun PlaceholderBar(modifier: Modifier) {
 }
 
 @Composable
-private fun ResultCard(item: TorrentItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    TvCard(onClick, modifier.fillMaxWidth()) {
+private fun ResultCard(item: TorrentItem, favorite: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
+    TvCard(onClick, modifier.fillMaxWidth(), onLongClick) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(item.title, fontSize = Type.Caption, fontWeight = FontWeight.SemiBold, color = Palette.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -968,6 +1024,10 @@ private fun ResultCard(item: TorrentItem, onClick: () -> Unit, modifier: Modifie
                 }
             }
             Spacer(Modifier.width(20.dp))
+            if (favorite) {
+                TvIcon(Icon.Heart, Palette.Accent, 18.dp)
+                Spacer(Modifier.width(20.dp))
+            }
             Column(horizontalAlignment = Alignment.End) {
                 Text("${item.seeds}", fontSize = Type.Title, fontWeight = FontWeight.ExtraBold, color = seedColor(item.seeds))
                 Text(pluralStringResource(R.plurals.seeds_label, item.seeds), fontSize = Type.Caption, color = Palette.Muted)

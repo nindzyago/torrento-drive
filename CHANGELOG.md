@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Favourites: hold OK on a film, or press the heart on its page, and it is kept behind the heart at the top. Those who want can
+  sort favourites into lists of their own ("For kids", "Watch later"…); without lists there is just one shelf of films.
 - Films and series have screens of their own beside Search, switched at the top of the home screen: each with a row of popular
   and a row of new releases, gathered from all trackers, with big posters. The New and Popular tabs at the bottom are gone;
   "Continue watching" stays there.

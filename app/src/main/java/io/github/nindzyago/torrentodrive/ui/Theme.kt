@@ -82,9 +82,10 @@ private val CardShape = Radius.M
 
 /** Remote-friendly card: when focused, slightly lighter, with an accent border and a slight scale-up. */
 @Composable
-internal fun TvCard(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun TvCard(onClick: () -> Unit, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Card(
         onClick = onClick,
+        onLongClick = onLongClick,
         modifier = modifier,
         shape = CardDefaults.shape(CardShape),
         colors = CardDefaults.colors(containerColor = Palette.Surface, focusedContainerColor = Palette.SurfaceHi),
@@ -111,9 +112,11 @@ internal fun TvButton(
     large: Boolean = false,
     icon: Icon? = null,
     sizedFor: List<String> = emptyList(),
+    onLongClick: (() -> Unit)? = null,
 ) {
     Button(
         onClick = onClick,
+        onLongClick = onLongClick,
         modifier = modifier,
         contentPadding = if (large) PaddingValues(horizontal = 22.dp, vertical = 12.dp) else PaddingValues(horizontal = 14.dp, vertical = 7.dp),
         colors = ButtonDefaults.colors(
