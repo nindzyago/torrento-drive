@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.view.View
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -70,6 +71,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -392,6 +394,9 @@ fun App(
             // the RuTracker WebView lives beneath the UI and comes to the front only for sign-in and Cloudflare checks
             AndroidView(
                 factory = { rutracker.webView.also { (it.parent as? ViewGroup)?.removeView(it) } },
+                // beneath the UI it is invisible, not merely covered: a covered page keeps drawing its animations and
+                // redraws the whole screen with it, dozens of times a second. Loading pages and scripts work either way
+                update = { it.visibility = if (challenge || loginOpen) View.VISIBLE else View.INVISIBLE },
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(top = if (loginOpen) 56.dp else 0.dp)
@@ -718,7 +723,7 @@ private fun RecentQueries(label: String, icon: Icon, queries: List<String>, onPi
 @Composable
 private fun HistoryCard(e: WatchEntry, progress: Progress?, modifier: Modifier = Modifier, onClick: () -> Unit) {
     TvCard(onClick, modifier.width(202.dp)) {
-        PosterImage(e.poster, shortTitle(e.item.title), 34.sp, Modifier.fillMaxWidth().height(90.dp))
+        PosterImage(e.poster, shortTitle(e.item.title), 34.sp, Modifier.fillMaxWidth().height(90.dp), card = DpSize(202.dp, 90.dp))
         if (progress != null) ProgressLine(progress)
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             Text(shortTitle(e.item.title), fontSize = Type.Caption, fontWeight = FontWeight.SemiBold, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)

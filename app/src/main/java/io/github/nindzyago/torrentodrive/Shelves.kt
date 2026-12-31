@@ -10,6 +10,7 @@ import io.github.nindzyago.torrentodrive.trackers.TrackerSection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -198,7 +199,7 @@ class Shelves(context: Context, private val trackers: List<TrackerProvider>, pri
             try {
                 tracker.poster(item)?.let {
                     posters[key] = it
-                    savePosters()
+                    savePostersSoon()
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -213,9 +214,21 @@ class Shelves(context: Context, private val trackers: List<TrackerProvider>, pri
         runCatching { posters.putAll(ShelfCache.decodePosters(posterFile.readText())) }
     }
 
+    private var savingPosters = false
+
+    /** Posters are found in bursts, one per card scrolled to: one write for all of a burst. */
+    private suspend fun savePostersSoon() {
+        if (savingPosters) return
+        savingPosters = true
+        delay(2_000)
+        savingPosters = false
+        savePosters()
+    }
+
     private suspend fun savePosters() {
-        val text = ShelfCache.encodePosters(posters.toMap())
+        val found = posters.toMap()
         withContext(Dispatchers.IO) {
+            val text = ShelfCache.encodePosters(found)
             posterFile.parentFile?.mkdirs()
             val tmp = File(posterFile.path + ".tmp")
             tmp.writeText(text)
