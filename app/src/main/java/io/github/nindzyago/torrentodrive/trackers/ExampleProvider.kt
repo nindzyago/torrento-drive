@@ -43,7 +43,7 @@ class ExampleProvider(private val baseUrl: String = "https://tracker.example") :
         }
     }
 
-    // Optional: sections for the home screen's New and Popular shelves (see CONTRIBUTING.md).
+    // Optional: sections for the catalogue's popular and new rows (see CONTRIBUTING.md).
     // override val sections = listOf(TrackerSection("movies", "Movies", video = true), TrackerSection("games", "Games", video = false))
     // override suspend fun browse(kind: Browse, sections: List<TrackerSection>) = sections.associate { s ->
     //     val sort = if (kind == Browse.New) "date" else "seeders"

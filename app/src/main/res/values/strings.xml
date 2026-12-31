@@ -181,13 +181,22 @@
     </plurals>
     <string name="shelf_new">New</string>
     <string name="shelf_popular">Popular</string>
-    <string name="shelf_all">All</string>
+    <string name="tab_search">Search</string>
+    <string name="kind_films">Films</string>
+    <string name="kind_series">Series</string>
+    <string name="kind_cartoons">Cartoons</string>
+    <string name="kind_anime">Anime</string>
+    <string name="kind_documentaries">Documentaries</string>
+    <string name="kind_other">Other</string>
+    <string name="settings_home">Home screen</string>
+    <string name="settings_home_hint">Which screens stand beside Search. Switch all of them off, and only Search is left, without the menu at the top.</string>
+    <string name="settings_home_nothing">The trackers have no sections for it so far</string>
     <string name="shelves_loading">Fetching new and popular releases…</string>
     <string name="shelves_empty">The trackers haven\'t answered yet</string>
-    <string name="shelves_sign_in">%s: sign in (Settings → Trackers) to see its shelves</string>
-    <string name="shelves_error">%1$s: shelves not refreshed (%2$s)</string>
-    <string name="settings_sections">Shelves on the home screen</string>
-    <string name="settings_sections_hint">Sections of %s shown under New and Popular</string>
+    <string name="shelves_sign_in">%s: sign in (Settings → Trackers) to see its releases</string>
+    <string name="shelves_error">%1$s: the catalogue was not refreshed (%2$s)</string>
+    <string name="settings_sections">Tracker sections</string>
+    <string name="settings_sections_hint">Sections of %s in the catalogue</string>
     <string name="settings_sections_later">The sections show up once %s has been opened with a sign-in</string>
     <string name="watch">Watch</string>
     <string name="watch_first">Watch from episode 1</string>

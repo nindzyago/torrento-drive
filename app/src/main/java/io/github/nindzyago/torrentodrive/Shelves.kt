@@ -17,9 +17,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** One shelf: a tracker section's releases. */
-data class Shelf(val tracker: TrackerProvider, val section: TrackerSection, val items: List<TorrentItem>)
-
 /** What one tracker gave for one kind of shelf, and when. */
 data class ShelfBatch(val at: Long, val sections: Map<String, List<TorrentItem>>)
 
@@ -143,7 +140,8 @@ object ShelfRules {
         if (wanted.isEmpty()) return cached ?: ShelfBatch(now, emptyMap())
         val fetched = tracker.browse(kind, wanted).mapValues { pick(it.value) }
         val old = cached?.sections.orEmpty()
-        val merged = old + wanted.associate { s -> s.id to (fetched[s.id]?.takeIf { it.isNotEmpty() } ?: old[s.id].orEmpty()) }
+        // once stale, sections not asked for now are dropped: switched on again, they must not pass for fresh
+        val merged = (if (fresh) old else emptyMap()) + wanted.associate { s -> s.id to (fetched[s.id]?.takeIf { it.isNotEmpty() } ?: old[s.id].orEmpty()) }
         val batch = ShelfBatch(if (fresh) cached!!.at else now, merged)
         withContext(Dispatchers.IO) { cache.write(tracker.id, kind, batch) }
         return batch
@@ -170,8 +168,13 @@ class SectionSwitches(context: Context) {
     }
 }
 
-/** The home panel's "New" and "Popular" shelves of every tracker, loaded once per app start (TTL in [ShelfRules]). */
-class Shelves(context: Context, private val trackers: List<TrackerProvider>, private val switches: SectionSwitches) {
+/** The catalogue's new and popular releases of every tracker, loaded once per app start (TTL in [ShelfRules]). */
+class Shelves(
+    context: Context,
+    private val trackers: List<TrackerProvider>,
+    private val switches: SectionSwitches,
+    private val catalog: CatalogSwitches,
+) {
     private val cache = ShelfCache(File(context.filesDir, "shelves"))
     private val batches = mutableStateMapOf<Pair<String, Browse>, ShelfBatch>()
 
@@ -236,10 +239,15 @@ class Shelves(context: Context, private val trackers: List<TrackerProvider>, pri
         }
     }
 
-    fun shelves(kind: Browse, isOn: (TrackerProvider) -> Boolean): List<Shelf> = trackers.filter(isOn).flatMap { t ->
-        val batch = batches[t.id to kind] ?: return@flatMap emptyList()
-        t.sections.filter { switches.isOn(t, it) }.mapNotNull { s -> batch.sections[s.id]?.takeIf { it.isNotEmpty() }?.let { Shelf(t, s, it) } }
-    }
+    /** A row of the catalogue: the sections of [kind] of all trackers that are on, put together. */
+    fun row(kind: CatalogKind, browse: Browse, isOn: (TrackerProvider) -> Boolean): List<TorrentItem> =
+        CatalogRules.merge(
+            browse,
+            trackers.filter(isOn).flatMap { t ->
+                val batch = batches[t.id to browse] ?: return@flatMap emptyList()
+                t.sections.filter { switches.isOn(t, it) && CatalogKind.of(it) == kind }.mapNotNull { batch.sections[it.id] }
+            },
+        )
 
     /** Shows what is on disk, then refreshes what is stale. Trackers that run through a WebView go last. */
     private val refreshing = Mutex()
@@ -248,6 +256,7 @@ class Shelves(context: Context, private val trackers: List<TrackerProvider>, pri
 
     private suspend fun refreshLocked(isOn: (TrackerProvider) -> Boolean, force: Boolean) {
         trackers.forEach { t -> Browse.entries.forEach { k -> withContext(Dispatchers.IO) { cache.read(t.id, k) }?.let { batches[t.id to k] = it } } }
+        if (catalog.on.isEmpty()) return
         loading.value = true
         try {
             for (t in trackers.sortedBy { it.requiresSignIn }) {
@@ -256,7 +265,7 @@ class Shelves(context: Context, private val trackers: List<TrackerProvider>, pri
                     if (t.sections.isEmpty() || Browse.entries.any { !ShelfRules.isFresh(batches[t.id to it], System.currentTimeMillis()) }) {
                         t.refreshSections()
                     }
-                    val on = t.sections.filter { switches.isOn(t, it) }
+                    val on = t.sections.filter { switches.isOn(t, it) && catalog.isOn(CatalogKind.of(it)) }
                     for (k in Browse.entries) batches[t.id to k] = ShelfRules.load(cache, t, k, on, System.currentTimeMillis(), force)
                     errors.remove(t.id)
                 } catch (e: Exception) {

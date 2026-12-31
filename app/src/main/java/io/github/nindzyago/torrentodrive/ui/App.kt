@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,8 +21,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +39,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -48,29 +54,30 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.draw.clip
-import io.github.nindzyago.torrentodrive.QuerySource
-import io.github.nindzyago.torrentodrive.SearchHistory
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,39 +87,42 @@ import androidx.core.content.ContextCompat
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import androidx.tv.material3.darkColorScheme
+import io.github.nindzyago.torrentodrive.ApkInstaller
+import io.github.nindzyago.torrentodrive.CatalogKind
+import io.github.nindzyago.torrentodrive.CatalogSwitches
+import io.github.nindzyago.torrentodrive.Progress
+import io.github.nindzyago.torrentodrive.QuerySource
 import io.github.nindzyago.torrentodrive.R
+import io.github.nindzyago.torrentodrive.SearchHistory
 import io.github.nindzyago.torrentodrive.SearchQuery
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
-import io.github.nindzyago.torrentodrive.trackers.TrackerProvider
-import io.github.nindzyago.torrentodrive.trackers.Trackers
-import io.github.nindzyago.torrentodrive.trackers.TrackerSwitches
-import io.github.nindzyago.torrentodrive.connection.Connection
+import io.github.nindzyago.torrentodrive.SectionSwitches
+import io.github.nindzyago.torrentodrive.Shelves
+import io.github.nindzyago.torrentodrive.Update
+import io.github.nindzyago.torrentodrive.Updates
 import io.github.nindzyago.torrentodrive.VoiceWarmup
 import io.github.nindzyago.torrentodrive.WatchEntry
 import io.github.nindzyago.torrentodrive.WatchHistory
-import io.github.nindzyago.torrentodrive.Progress
 import io.github.nindzyago.torrentodrive.WatchProgress
-import io.github.nindzyago.torrentodrive.ApkInstaller
-import io.github.nindzyago.torrentodrive.Update
-import io.github.nindzyago.torrentodrive.Updates
+import io.github.nindzyago.torrentodrive.connection.Connection
 import io.github.nindzyago.torrentodrive.engine.EngineException
 import io.github.nindzyago.torrentodrive.engine.TorrentEngine
-import io.github.nindzyago.torrentodrive.metrics.Metrics
 import io.github.nindzyago.torrentodrive.engine.TorrentFile
 import io.github.nindzyago.torrentodrive.engine.TorrentStats
+import io.github.nindzyago.torrentodrive.metrics.Metrics
 import io.github.nindzyago.torrentodrive.trackers.Category
 import io.github.nindzyago.torrentodrive.trackers.LoginRequired
 import io.github.nindzyago.torrentodrive.trackers.RutrackerWeb
 import io.github.nindzyago.torrentodrive.trackers.TorrentDetails
 import io.github.nindzyago.torrentodrive.trackers.TorrentItem
-import io.github.nindzyago.torrentodrive.SectionSwitches
+import io.github.nindzyago.torrentodrive.trackers.TrackerProvider
+import io.github.nindzyago.torrentodrive.trackers.TrackerSwitches
+import io.github.nindzyago.torrentodrive.trackers.Trackers
 import io.github.nindzyago.torrentodrive.wishes.Wishes
-import io.github.nindzyago.torrentodrive.Shelves
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -176,9 +186,12 @@ fun App(
     val searches = remember { SearchHistory(context) }
     val warmup = remember { VoiceWarmup() }
     val sectionSwitches = remember { SectionSwitches(context) }
-    val shelves = remember { Shelves(context, trackers, sectionSwitches) }
-    /** Set when a release was opened from a shelf: coming back home puts focus on that card again. */
-    var panelReturn by remember { mutableStateOf<PanelReturn?>(null) }
+    val catalogSwitches = remember { CatalogSwitches(context) }
+    val shelves = remember { Shelves(context, trackers, sectionSwitches, catalogSwitches) }
+    /** Set when a release was opened from the catalogue: coming back puts focus on that card again. */
+    var catalogReturn by remember { mutableStateOf<CatalogReturn?>(null) }
+    // the home screen's pages side by side: Search, then the catalogue's screens
+    val pager = rememberPagerState { catalogSwitches.on.size + 1 }
     val scope = rememberCoroutineScope()
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     val updates = remember { Updates(context.applicationContext) }
@@ -431,13 +444,16 @@ fun App(
                       onExit = { screen = from },
                   )
               } else {
-              Backdrop(dense = screen != Screen.Home && screen != Screen.Listening && screen != Screen.Wish)
+              Backdrop(
+                  dense = screen != Screen.Home && screen != Screen.Listening && screen != Screen.Wish,
+                  shift = { if (screen == Screen.Home) -(pager.currentPage + pager.currentPageOffsetFraction) else 0f },
+              )
               when (val s = screen) {
                   is Screen.Files -> PosterBackdrop(s.poster)
                   is Screen.Loading -> PosterBackdrop(s.from.poster)
                   else -> Unit
               }
-              Box(Modifier.fillMaxSize().padding(horizontal = ScreenGutter, vertical = 28.dp)) {
+              Box(Modifier.fillMaxSize().padding(horizontal = ScreenGutter, vertical = ScreenInset)) {
                 when (val s = screen) {
                     Screen.Home -> HomeScreen(
                         update = update,
@@ -453,8 +469,10 @@ fun App(
                         onResume = { e -> open(null, e.item, e.fileIndex) },
                         progressOf = { e -> progress.get(e.item, e.fileIndex) },
                         backEnabled = !loginOpen && !challenge,
-                        shelfView = ShelfView(
-                            shelves = { k -> shelves.shelves(k, switches::isOn) },
+                        pager = pager,
+                        kinds = catalogSwitches.on,
+                        catalog = CatalogView(
+                            row = { kind, browse -> shelves.row(kind, browse, switches::isOn) },
                             loading = shelves.loading.value,
                             notes = trackers.filter(switches::isOn).mapNotNull { t ->
                                 when {
@@ -466,10 +484,10 @@ fun App(
                             poster = { item -> shelves.posters[itemKey(item)] },
                             askPoster = { item -> shelves.poster(item) },
                         ),
-                        panelReturn = panelReturn,
-                        onPanelReturnUsed = { panelReturn = null },
-                        onOpenShelf = { item, ret ->
-                            panelReturn = ret
+                        catalogReturn = catalogReturn,
+                        onCatalogReturnUsed = { catalogReturn = null },
+                        onOpenCatalog = { item, ret ->
+                            catalogReturn = ret
                             open(null, item)
                         },
                     )
@@ -479,6 +497,7 @@ fun App(
                         trackers = trackers,
                         switches = switches,
                         sectionSwitches = sectionSwitches,
+                        catalogSwitches = catalogSwitches,
                         onSignOut = { t -> scope.launch { t.signOut() } },
                         update = update,
                         onUpdate = { installUpdate() },
@@ -539,6 +558,7 @@ fun App(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun HomeScreen(
     update: UpdateState?,
@@ -554,10 +574,13 @@ private fun HomeScreen(
     onResume: (WatchEntry) -> Unit,
     progressOf: (WatchEntry) -> Progress?,
     backEnabled: Boolean,
-    shelfView: ShelfView,
-    panelReturn: PanelReturn?,
-    onPanelReturnUsed: () -> Unit,
-    onOpenShelf: (TorrentItem, PanelReturn) -> Unit,
+    pager: PagerState,
+    /** The catalogue's screens beside Search; with none there is no menu. */
+    kinds: List<CatalogKind>,
+    catalog: CatalogView,
+    catalogReturn: CatalogReturn?,
+    onCatalogReturnUsed: () -> Unit,
+    onOpenCatalog: (TorrentItem, CatalogReturn) -> Unit,
 ) {
     val voiceFocus = remember { FocusRequester() }
     val updateFocus = remember { FocusRequester() }
@@ -565,15 +588,36 @@ private fun HomeScreen(
     val fieldFocus = remember { FocusRequester() }
     var typed by remember { mutableStateOf("") }
     var voiceFocused by remember { mutableStateOf(false) }
-    val restore = remember { panelReturn }
+    val restore = remember { catalogReturn?.takeIf { it.kind in kinds } }
+    var restored by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val tabFocus = remember(kinds.size) { List(kinds.size + 1) { FocusRequester() } }
+    var page by remember { mutableIntStateOf(restore?.let { kinds.indexOf(it.kind) + 1 } ?: 0) }
+    LaunchedEffect(page) { pager.animateScrollToPage(page, animationSpec = tween(350)) }
 
-    /** The home screen's initial focus: Speak. */
+    /** The home screen's initial state: the Search page, focus on Speak. */
     fun focusHome() {
-        runCatching { voiceFocus.requestFocus() }
+        page = 0
+        scope.launch {
+            // the page may be far off and not there yet; meanwhile focus waits on its name
+            if (pager.currentPage != 0) {
+                runCatching { tabFocus[0].requestFocus() }
+            }
+            // the pager makes its pages only when it is first laid out: before that there is nothing to focus
+            snapshotFlow { pager.currentPage == 0 && !pager.isScrollInProgress && pager.layoutInfo.visiblePagesInfo.isNotEmpty() }.first { it }
+            runCatching { voiceFocus.requestFocus() }
+        }
     }
 
     LaunchedEffect(Unit) {
-        if (restore == null) focusHome() else onPanelReturnUsed()
+        if (restore == null) {
+            focusHome()
+        } else {
+            onCatalogReturnUsed()
+            // the release may have left the row meanwhile: then focus goes to the screen's name
+            delay(600)
+            if (!restored) runCatching { tabFocus[page].requestFocus() }
+        }
     }
     // Back from anywhere else on the home screen returns to the initial state; Back on the initial element exits the app
     BackHandler(enabled = backEnabled && !voiceFocused) {
@@ -601,102 +645,150 @@ private fun HomeScreen(
         pickedSpoken = q.takeIf { spoken }
         openKeyboard(onSearchKey = true)
     }
-    Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Logo(36.dp)
-                Spacer(Modifier.weight(1f))
-                if (signedIn.isNotEmpty()) {
-                    Box(Modifier.size(6.dp).background(Palette.Good, CircleShape))
-                    Spacer(Modifier.width(8.dp))
-                    Text(signedIn.joinToString(" · "), fontSize = Type.Caption, color = Palette.Muted)
+    @Composable
+    fun SearchPage() {
+        Box(Modifier.fillMaxSize().padding(start = ScreenGutter, end = ScreenGutter, bottom = ScreenInset)) {
+            Column(Modifier.fillMaxSize()) {
+                TrackerStatus(signedIn, unreachable, Modifier.align(Alignment.End).height(48.dp))
+                Text(stringResource(R.string.home_title), fontSize = Type.Hero, fontWeight = FontWeight.Bold, color = Palette.Text, letterSpacing = (-0.5).sp)
+                Spacer(Modifier.height(20.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TvButton(
+                        stringResource(R.string.speak), onVoice,
+                        Modifier.focusRequester(voiceFocus).onFocusChanged { voiceFocused = it.isFocused },
+                        primary = true, large = true, icon = Icon.Mic,
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    SearchField(
+                        typed, stringResource(R.string.search_hint),
+                        editing = keyboardOpen,
+                        onOpen = { openKeyboard(onSearchKey = typed.isNotBlank()) },
+                        modifier = Modifier
+                            .width(345.dp)
+                            .focusRequester(fieldFocus)
+                            .onFocusChanged {
+                                fieldFocused = it.hasFocus
+                                if (it.hasFocus) keyboardOpen = false
+                            }
+                            // Right goes up to the header buttons, not to a search suggestion that happens to stick out below
+                            .focusProperties { right = if (update != null) updateFocus else settingsFocus },
+                    )
                 }
-                if (unreachable.isNotEmpty()) {
-                    Spacer(Modifier.width(16.dp))
-                    Box(Modifier.size(6.dp).background(Palette.Warn, CircleShape))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.trackers_unreachable, unreachable.joinToString(", ")), fontSize = Type.Caption, color = Palette.Warn)
-                }
-                Spacer(Modifier.width(20.dp))
-                if (update != null) {
-                    val label = when {
-                        update.busy -> stringResource(R.string.update_downloading)
-                        update.failed -> stringResource(R.string.update_failed)
-                        else -> stringResource(R.string.update_available, update.update.version)
+                if (!keyboardOpen && (fieldFocused || suggestionsFocused)) {
+                    Column(Modifier.onFocusChanged { suggestionsFocused = it.hasFocus }) {
+                        RecentQueries(stringResource(R.string.recent_typed), Icon.Search, searches.typed) { pick(it, spoken = false) }
+                        RecentQueries(stringResource(R.string.recent_spoken), Icon.Mic, searches.voice) { pick(it, spoken = true) }
                     }
-                    TvButton(label, onUpdate, Modifier.focusRequester(updateFocus), icon = Icon.Download)
-                    Spacer(Modifier.width(12.dp))
                 }
-                if (Wishes.available) {
-                    TvIconButton(Icon.Bulb, stringResource(R.string.wish), onWish)
-                    Spacer(Modifier.width(12.dp))
-                }
-                TvIconButton(Icon.Gear, stringResource(R.string.settings), onSettings, Modifier.focusRequester(settingsFocus))
-            }
-            Spacer(Modifier.height(48.dp))
-            Text(stringResource(R.string.home_title), fontSize = Type.Hero, fontWeight = FontWeight.Bold, color = Palette.Text, letterSpacing = (-0.5).sp)
-            Spacer(Modifier.height(20.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TvButton(
-                    stringResource(R.string.speak), onVoice,
-                    Modifier.focusRequester(voiceFocus).onFocusChanged { voiceFocused = it.isFocused },
-                    primary = true, large = true, icon = Icon.Mic,
-                )
-                Spacer(Modifier.width(12.dp))
-                SearchField(
-                    typed, stringResource(R.string.search_hint),
-                    editing = keyboardOpen,
-                    onOpen = { openKeyboard(onSearchKey = typed.isNotBlank()) },
-                    modifier = Modifier
-                        .width(345.dp)
-                        .focusRequester(fieldFocus)
-                        .onFocusChanged {
-                            fieldFocused = it.hasFocus
-                            if (it.hasFocus) keyboardOpen = false
-                        }
-                        // Right goes up to the header buttons, not to a search suggestion that happens to stick out below
-                        .focusProperties { right = if (update != null) updateFocus else settingsFocus },
-                )
-            }
-            if (!keyboardOpen && (fieldFocused || suggestionsFocused)) {
-                Column(Modifier.onFocusChanged { suggestionsFocused = it.hasFocus }) {
-                    RecentQueries(stringResource(R.string.recent_typed), Icon.Search, searches.typed) { pick(it, spoken = false) }
-                    RecentQueries(stringResource(R.string.recent_spoken), Icon.Mic, searches.voice) { pick(it, spoken = true) }
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            HomePanel(
-                shelfView = shelfView,
-                restore = restore,
-                onOpen = onOpenShelf,
-                continueEmpty = history.isEmpty(),
-                onRestoreFailed = { focusHome() },
-                continueContent = { firstCard ->
+                Spacer(Modifier.weight(1f))
+                ContinuePanel(empty = history.isEmpty()) { firstCard ->
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(top = 6.dp, bottom = 6.dp, start = 4.dp, end = ScreenGutter)) {
                         itemsIndexed(history, key = { _, e -> "${e.item.trackerId}:${e.item.link}" }) { i, e ->
                             HistoryCard(e, progressOf(e), if (i == 0) Modifier.focusRequester(firstCard) else Modifier, onClick = { onResume(e) })
                         }
                     }
-                },
-            )
-        }
-        if (keyboardOpen) {
-            TvKeyboard(
-                typed, { typed = it },
-                onSearch = { onSearch(typed, if (typed == pickedSpoken) QuerySource.Voice else QuerySource.Typed) },
-                onClose = { runCatching { fieldFocus.requestFocus() } },
-                onLeaveUp = { runCatching { fieldFocus.requestFocus() } },
-                openRequest = openRequest,
-                startOnSearch = startOnSearch,
-                onBlur = { keyboardOpen = false },
-                // over the shelves, like a system keyboard, so nothing below moves when it opens
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .width(720.dp)
-                    .zIndex(2f),
-            )
+                }
+            }
+            if (keyboardOpen) {
+                TvKeyboard(
+                    typed, { typed = it },
+                    onSearch = { onSearch(typed, if (typed == pickedSpoken) QuerySource.Voice else QuerySource.Typed) },
+                    onClose = { runCatching { fieldFocus.requestFocus() } },
+                    onLeaveUp = { runCatching { fieldFocus.requestFocus() } },
+                    openRequest = openRequest,
+                    startOnSearch = startOnSearch,
+                    onBlur = { keyboardOpen = false },
+                    // over the shelves, like a system keyboard, so nothing below moves when it opens
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .width(720.dp)
+                        .zIndex(2f),
+                )
+            }
         }
     }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Logo(36.dp)
+            Box(Modifier.weight(1f).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                if (kinds.isNotEmpty()) ScreenTabs(listOf(stringResource(R.string.tab_search)) + kinds.map { stringResource(it.title) }, { page }, tabFocus) { page = it }
+            }
+            if (update != null) {
+                val label = when {
+                    update.busy -> stringResource(R.string.update_downloading)
+                    update.failed -> stringResource(R.string.update_failed)
+                    else -> stringResource(R.string.update_available, update.update.version)
+                }
+                TvButton(label, onUpdate, Modifier.focusRequester(updateFocus), icon = Icon.Download)
+                Spacer(Modifier.width(12.dp))
+            }
+            if (Wishes.available) {
+                TvIconButton(Icon.Bulb, stringResource(R.string.wish), onWish)
+                Spacer(Modifier.width(12.dp))
+            }
+            TvIconButton(Icon.Gear, stringResource(R.string.settings), onSettings, Modifier.focusRequester(settingsFocus))
+        }
+        HorizontalPager(
+            pager,
+            // pages run from edge to edge of the screen, past the content's insets
+            Modifier.weight(1f).bleed(ScreenGutter, ScreenInset),
+            userScrollEnabled = false,
+            // the neighbours are ready before they slide in
+            beyondViewportPageCount = 1,
+        ) { index ->
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    // the neighbours are there too, just off the screen: focus must not wander into them
+                    .focusProperties {
+                        enter = { if (index != page) FocusRequester.Cancel else if (index == 0 && it == FocusDirection.Down) voiceFocus else FocusRequester.Default }
+                        // Up goes to the screen's name, not to whichever header button is nearest
+                        exit = {
+                            when {
+                                it == FocusDirection.Up && kinds.isNotEmpty() -> tabFocus[page]
+                                index > 0 && (it == FocusDirection.Left || it == FocusDirection.Right) -> FocusRequester.Cancel
+                                else -> FocusRequester.Default
+                            }
+                        }
+                    }
+                    .focusGroup(),
+            ) {
+                val kind = kinds.getOrNull(index - 1)
+                if (kind != null) {
+                    CatalogPage(kind, catalog, restore?.takeIf { it.kind == kind && !restored }, onRestored = { restored = true }, onOpen = onOpenCatalog)
+                } else if (index == 0) {
+                    SearchPage()
+                }
+            }
+        }
+    }
+}
+
+/** Which trackers are signed in and which don't open. */
+@Composable
+private fun TrackerStatus(signedIn: List<String>, unreachable: List<String>, modifier: Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (signedIn.isNotEmpty()) {
+            Box(Modifier.size(6.dp).background(Palette.Good, CircleShape))
+            Spacer(Modifier.width(8.dp))
+            Text(signedIn.joinToString(" · "), fontSize = Type.Caption, color = Palette.Muted)
+        }
+        if (unreachable.isNotEmpty()) {
+            Spacer(Modifier.width(16.dp))
+            Box(Modifier.size(6.dp).background(Palette.Warn, CircleShape))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.trackers_unreachable, unreachable.joinToString(", ")), fontSize = Type.Caption, color = Palette.Warn)
+        }
+    }
+}
+
+/** Lets the content run past its parent's insets: [sides] to the left and right, [bottom] below. */
+private fun Modifier.bleed(sides: Dp, bottom: Dp) = layout { measurable, constraints ->
+    val x = sides.roundToPx()
+    val y = bottom.roundToPx()
+    val placeable = measurable.measure(Constraints.fixed(constraints.maxWidth + 2 * x, constraints.maxHeight + y))
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-x, 0) }
 }
 
 /** Longest wait for one tracker's search results. */

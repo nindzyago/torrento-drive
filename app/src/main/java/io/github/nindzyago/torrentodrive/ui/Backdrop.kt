@@ -27,12 +27,16 @@ import io.github.nindzyago.torrentodrive.R
 /**
  * Backdrop per mockup A: image on the right at 50% opacity, edges fading into the background (elliptical mask),
  * darkened on the left and bottom for text. [dense] is for list screens: stronger darkening.
+ * [shift]: how far it is moved sideways, in screens: it leaves together with the search screen.
  */
 @Composable
-fun BoxScope.Backdrop(dense: Boolean = false) {
+fun BoxScope.Backdrop(dense: Boolean = false, shift: () -> Float = { 0f }) {
     // drawn once and kept as one picture: blending the masks and gradients again for every frame of a scrolling list
     // took a TV box's GPU about 25 ms, which is 30 frames a second at best
-    Box(Modifier.matchParentSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) { BackdropLayers(dense) }
+    Box(Modifier.matchParentSize().graphicsLayer {
+        compositingStrategy = CompositingStrategy.Offscreen
+        translationX = shift() * size.width
+    }) { BackdropLayers(dense) }
 }
 
 @Composable
