@@ -30,6 +30,13 @@ import io.github.nindzyago.torrentodrive.R
  */
 @Composable
 fun BoxScope.Backdrop(dense: Boolean = false) {
+    // drawn once and kept as one picture: blending the masks and gradients again for every frame of a scrolling list
+    // took a TV box's GPU about 25 ms, which is 30 frames a second at best
+    Box(Modifier.matchParentSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) { BackdropLayers(dense) }
+}
+
+@Composable
+private fun BoxScope.BackdropLayers(dense: Boolean) {
     Box(Modifier.matchParentSize().background(Palette.Bg))
     // Personal picture: put any image at res/drawable-nodpi/backdrop.png (it is gitignored) to use it
     // instead of the default one.

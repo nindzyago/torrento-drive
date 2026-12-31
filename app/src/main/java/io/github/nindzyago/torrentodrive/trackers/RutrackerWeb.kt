@@ -3,6 +3,7 @@ package io.github.nindzyago.torrentodrive.trackers
 import android.annotation.SuppressLint
 import android.content.Context
 import android.util.Base64
+import android.view.View
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -252,6 +253,8 @@ class RutrackerWeb(context: Context) {
         if (!isChallenge()) return
         withContext(Dispatchers.Main) {
             challenge.value = true
+            // the UI shows it on the next frame, but an invisible view can't take focus now
+            webView.visibility = View.VISIBLE
             webView.requestFocus()
         }
         try {

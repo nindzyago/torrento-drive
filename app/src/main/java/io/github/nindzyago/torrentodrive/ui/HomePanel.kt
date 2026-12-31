@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
@@ -293,7 +295,9 @@ private fun ShelvesTab(
                             si == 0 && i == 0 -> Modifier.focusRequester(firstCard)
                             else -> Modifier
                         }
-                        ShelfCard(item, view.poster(item), focus, onAsk = { view.askPoster(item) }) { onOpen(item, tracker) }
+                        // a poster found for one card must not redraw all the others
+                        val poster by remember(view, item) { derivedStateOf { view.poster(item) } }
+                        ShelfCard(item, poster, focus, onAsk = { view.askPoster(item) }) { onOpen(item, tracker) }
                     }
                 }
             }
@@ -337,7 +341,7 @@ private fun ShelfCard(item: TorrentItem, poster: String?, modifier: Modifier, on
     LaunchedEffect(item.link) { onAsk() }
     TvCard(onClick, modifier.width(168.dp)) {
         val title = shortTitle(item.title)
-        PosterImage(poster, title, 30.sp, Modifier.fillMaxWidth().height(74.dp))
+        PosterImage(poster, title, 30.sp, Modifier.fillMaxWidth().height(74.dp), card = DpSize(168.dp, 74.dp))
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             Text(title, fontSize = Type.Caption, fontWeight = FontWeight.SemiBold, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))

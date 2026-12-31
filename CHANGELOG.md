@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.1
+
+- New and Popular scroll smoothly on TV boxes. The picture behind the home screen is no longer put together again for every
+  frame, and posters on cards take a quarter of the memory.
+- The RuTracker page the app keeps in the background is no longer drawn while it is hidden. Before, it kept redrawing the
+  whole screen all the time, even when nothing moved.
+
 ## 0.9.0
 
 - Wishes: the light bulb next to settings lets you say what the app is missing, in Russian or English. The app shows what it
