@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -30,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +72,9 @@ internal class CatalogView(
     val notes: List<String>,
     val poster: (TorrentItem) -> String?,
     val askPoster: (TorrentItem) -> Unit,
+    val isFavorite: (TorrentItem) -> Boolean,
+    /** OK held on a card. */
+    val onFavorite: (TorrentItem) -> Unit,
 )
 
 private val PosterSize = DpSize(136.dp, 204.dp)
@@ -181,21 +186,40 @@ private fun PosterRow(items: List<TorrentItem>, view: CatalogView, firstRow: Boo
         itemsIndexed(items, key = { _, it -> itemKey(it) }) { n, item ->
             // a poster found for one card must not redraw all the others
             val poster by remember(view, item) { derivedStateOf { view.poster(item) } }
+            val favorite by remember(view, item) { derivedStateOf { view.isFavorite(item) } }
             val focus = remember { FocusRequester() }
             if (itemKey(item) == restoreKey) {
                 LaunchedEffect(Unit) { if (runCatching { focus.requestFocus() }.isSuccess) onRestored() }
             }
-            PosterCard(item, poster, Modifier.focusRequester(focus).then(if (n == 0) Modifier.focusRequester(first) else Modifier), onAsk = { view.askPoster(item) }) { onOpen(item) }
+            PosterCard(
+                item, poster, Modifier.focusRequester(focus).then(if (n == 0) Modifier.focusRequester(first) else Modifier),
+                favorite = favorite, onAsk = { view.askPoster(item) }, onLongClick = { view.onFavorite(item) },
+            ) { onOpen(item) }
         }
     }
 }
 
+/** A film as its poster with the title below; [favorite] puts a heart on the corner. */
 @Composable
-private fun PosterCard(item: TorrentItem, poster: String?, modifier: Modifier, onAsk: () -> Unit, onClick: () -> Unit) {
+internal fun PosterCard(
+    item: TorrentItem,
+    poster: String?,
+    modifier: Modifier,
+    favorite: Boolean = false,
+    onAsk: () -> Unit = {},
+    onFocus: () -> Unit = {},
+    onLongClick: () -> Unit,
+    onClick: () -> Unit,
+) {
     LaunchedEffect(item.link) { onAsk() }
     val title = shortTitle(item.title)
     Column(Modifier.width(PosterSize.width)) {
-        TvCard(onClick, modifier) { PosterImage(poster, title, 48.sp, Modifier.width(PosterSize.width).height(PosterSize.height), card = PosterSize) }
+        TvCard(onClick, modifier.onFocusChanged { if (it.isFocused) onFocus() }, onLongClick) {
+            Box {
+                PosterImage(poster, title, 48.sp, Modifier.width(PosterSize.width).height(PosterSize.height), card = PosterSize)
+                if (favorite) FavoriteMark(Modifier.align(Alignment.TopEnd))
+            }
+        }
         Spacer(Modifier.height(8.dp))
         Text(title, fontSize = Type.Caption, fontWeight = FontWeight.Medium, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

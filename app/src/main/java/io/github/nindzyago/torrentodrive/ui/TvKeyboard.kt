@@ -41,7 +41,7 @@ import io.github.nindzyago.torrentodrive.R
 import java.util.Locale
 
 /** OK on the remote, and the confirm button of a gamepad (A, or ✕ on a PlayStation pad). */
-private val OkKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.ButtonA)
+internal val OkKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.ButtonA)
 private val BackKeys = setOf(Key.Back, Key.ButtonB, Key.Escape)
 
 /** Keyboard layouts: the Cyrillic and Latin letters (lower case: a search doesn't need capitals). */
@@ -173,11 +173,14 @@ fun TvKeyboard(
     startOnSearch: Boolean,
     onBlur: () -> Unit,
     modifier: Modifier = Modifier,
+    /** What the last key says when the text isn't for a search. */
+    confirm: String? = null,
 ) {
     val focus = remember { FocusRequester() }
     var layout by remember { mutableStateOf(KeyboardLayout.guess(value)) }
     val rows = rowsOf(layout)
-    var cursor by remember { mutableStateOf(searchKey(rows)) }
+    // a new name is typed first and saved after
+    var cursor by remember { mutableStateOf(if (confirm != null) KbCursor(1, 0) else searchKey(rows)) }
     var focused by remember { mutableStateOf(false) }
 
     LaunchedEffect(openRequest) {
@@ -270,7 +273,7 @@ fun TvKeyboard(
         rows.forEachIndexed { r, row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEachIndexed { c, key ->
-                    KeyCap(key, layout, highlighted = focused && cursor == KbCursor(r, c), Modifier.weight(key.weight))
+                    KeyCap(key, layout, confirm, highlighted = focused && cursor == KbCursor(r, c), Modifier.weight(key.weight))
                 }
             }
         }
@@ -278,7 +281,7 @@ fun TvKeyboard(
 }
 
 @Composable
-private fun KeyCap(key: KbKey, layout: KeyboardLayout, highlighted: Boolean, modifier: Modifier) {
+private fun KeyCap(key: KbKey, layout: KeyboardLayout, confirm: String?, highlighted: Boolean, modifier: Modifier) {
     val search = key.action == KeyAction.Search
     val bg = when {
         highlighted -> Accent
@@ -299,10 +302,10 @@ private fun KeyCap(key: KbKey, layout: KeyboardLayout, highlighted: Boolean, mod
             KeyAction.Clear -> stringResource(R.string.kb_clear)
             // the switch names the layout it switches to
             KeyAction.Layout -> if (layout == KeyboardLayout.Ru) "ABC" else "АБВ"
-            KeyAction.Search -> stringResource(R.string.kb_search)
+            KeyAction.Search -> confirm ?: stringResource(R.string.kb_search)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (search) {
+            if (search && confirm == null) {
                 TvIcon(Icon.Search, Palette.Text, 15.dp)
                 Spacer(Modifier.width(6.dp))
             }

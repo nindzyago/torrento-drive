@@ -81,6 +81,8 @@ internal fun ReleaseScreen(
     onPlay: (TorrentFile) -> Unit,
     onRetry: () -> Unit,
     onBack: () -> Unit,
+    favorite: Boolean,
+    onFavorite: () -> Unit,
 ) {
     val d = r.details
     val title = d?.facts?.get(Fact.Title) ?: shortTitle(r.item.title)
@@ -157,7 +159,7 @@ internal fun ReleaseScreen(
             item(key = "watch") {
                 Column {
                     Spacer(Modifier.height(8.dp))
-                    WatchRow(r, watched, progressOf, onPlay, onRetry, onBack, watchFocus)
+                    WatchRow(r, watched, progressOf, onPlay, onRetry, onBack, watchFocus, favorite, onFavorite)
                 }
             }
             if (files != null && files.isNotEmpty()) {
@@ -200,6 +202,8 @@ private fun WatchRow(
     onRetry: () -> Unit,
     onBack: () -> Unit,
     focus: FocusRequester,
+    favorite: Boolean,
+    onFavorite: () -> Unit,
 ) {
     val files = r.files
     // every dead end keeps a button, so focus always has somewhere to be
@@ -234,6 +238,9 @@ private fun WatchRow(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         // one button for every state, so focus stays on it when the file list arrives
         TvButton(label, { file?.let(onPlay) }, Modifier.focusRequester(focus), primary = true, large = true, icon = if (file != null) Icon.Play else null)
+        val add = stringResource(R.string.favorites_add)
+        val added = stringResource(R.string.favorites_in)
+        TvButton(if (favorite) added else add, onFavorite, large = true, icon = if (favorite) Icon.Heart else Icon.HeartOutline, sizedFor = listOf(add, added))
         if (files == null) r.stats?.let { Text(stringResource(R.string.live_peers, pluralStringResource(R.plurals.connections_count, it.activePeers, it.activePeers), formatSpeed(it.speedBytes)), fontSize = Type.Caption, color = Palette.Muted) }
     }
 }
