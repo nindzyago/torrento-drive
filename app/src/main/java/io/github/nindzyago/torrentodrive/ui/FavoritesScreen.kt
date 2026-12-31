@@ -121,6 +121,7 @@ internal fun FavoritesScreen(
         val hint = when {
             data.films.isEmpty() -> R.string.favorites_empty
             shown.isEmpty() -> R.string.list_empty
+            list != null -> R.string.list_hint
             else -> R.string.favorites_hint
         }
         Text(stringResource(hint), fontSize = Type.Caption, color = Palette.Muted, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))

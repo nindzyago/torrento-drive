@@ -199,6 +199,7 @@
     <string name="favorites_remove">Убрать из избранного</string>
     <string name="favorites_empty">Пока пусто. Зажми ОК на фильме, и он появится здесь.</string>
     <string name="favorites_hint">Зажми ОК на фильме, чтобы добавить его в список или убрать.</string>
+    <string name="list_hint">Зажми ОК на названии списка, чтобы переименовать или удалить его.</string>
     <string name="list_empty">В списке пусто. Зажми ОК на фильме и отметь этот список.</string>
     <string name="film_lists">В каких он списках?</string>
     <string name="list_add">Список</string>

@@ -190,6 +190,7 @@
     <string name="favorites_remove">Remove from favourites</string>
     <string name="favorites_empty">Nothing here yet. Hold OK on a film, and it will show up here.</string>
     <string name="favorites_hint">Hold OK on a film to put it on a list or remove it.</string>
+    <string name="list_hint">Hold OK on the list\'s name to rename or delete it.</string>
     <string name="list_empty">This list is empty. Hold OK on a film and tick the list.</string>
     <string name="film_lists">Which lists is it on?</string>
     <string name="list_add">List</string>
