@@ -135,7 +135,7 @@ internal fun ReleaseScreen(
         LazyColumn(Modifier.weight(1f), state = list, verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp, horizontal = 4.dp)) {
             item(key = "head") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(title, fontSize = Type.Headline, fontWeight = FontWeight.Bold, color = Palette.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Heading(title, Type.Headline, maxLines = 2)
                     val original = listOfNotNull(d?.facts?.get(Fact.Original)?.takeIf { it != title }).joinToString()
                     if (original.isNotEmpty()) Text(original, fontSize = Type.Caption, color = Palette.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val line = listOfNotNull(d?.facts?.get(Fact.Year), d?.facts?.get(Fact.Country)?.substringBefore(" / "), d?.facts?.get(Fact.Genre)?.lowercase(), d?.facts?.get(Fact.Duration)).joinToString(" · ")

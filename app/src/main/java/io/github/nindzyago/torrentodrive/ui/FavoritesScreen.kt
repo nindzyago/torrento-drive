@@ -102,7 +102,7 @@ internal fun FavoritesScreen(
 
     Column(Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.favorites), fontSize = Type.Headline, fontWeight = FontWeight.Bold, color = Palette.Text)
+            Heading(stringResource(R.string.favorites), Type.Headline)
             Spacer(Modifier.width(20.dp))
             if (data.films.isNotEmpty() || data.lists.isNotEmpty()) {
                 Row(
@@ -247,7 +247,7 @@ private fun Menu(title: String, subtitle: String?, onClose: () -> Unit, content:
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(title, fontSize = Type.Title, fontWeight = FontWeight.Bold, color = Palette.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Heading(title, Type.Title, maxLines = 2)
             if (subtitle != null) Text(subtitle, fontSize = Type.Caption, color = Palette.Muted)
             Column(Modifier.verticalScroll(rememberScrollState()).padding(4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content(first) }
         }
@@ -277,7 +277,7 @@ private fun ListName(title: String, initial: String, ready: List<String>, onClos
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
         LaunchedEffect(Unit) { if (ready.isNotEmpty()) first.focusSoon() }
         Column(Modifier.fillMaxSize().background(Palette.Bg).padding(horizontal = ScreenGutter, vertical = ScreenInset), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(title, fontSize = Type.Headline, fontWeight = FontWeight.Bold, color = Palette.Text)
+            Heading(title, Type.Headline)
             if (ready.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(ButtonGap), modifier = Modifier.padding(horizontal = 6.dp)) {
                     ready.forEachIndexed { i, r -> TvButton(r, { onDone(r) }, if (i == 0) Modifier.focusRequester(first) else Modifier) }

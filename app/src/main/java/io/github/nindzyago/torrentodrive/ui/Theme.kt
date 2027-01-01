@@ -19,15 +19,21 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
+import androidx.tv.material3.Typography
 
 /** Palette: dark graphite, a single "nitro" accent, green/yellow only for torrent health. */
 internal object Palette {
@@ -39,6 +45,8 @@ internal object Palette {
     val Text = Color(0xFFF2F3F5)
     val Muted = Color(0xFFA3A8B2)
     val Accent = Color(0xFFFF6A3D)
+    /** Text and icons on [Accent], that is on whatever has the focus. */
+    val OnAccent = Text
     val AccentSoft = Color(0xFFFF8A66)
     val AccentDim = Color(0x66FF6A3D)
     val Good = Color(0xFF3DDC97)
@@ -54,6 +62,36 @@ internal object Type {
     val Display = 34.sp
     val Hero = 42.sp
     val CaptionLine = 20.sp
+}
+
+/** The app's typefaces: [Body] for everything, [Heading] for the titles drawn by [Heading]. */
+internal object Fonts {
+    val Body: FontFamily = FontFamily.Default
+    val Heading: FontFamily = FontFamily.Default
+    val HeadingWeight = FontWeight.Bold
+    val HeadingSpacing = (-0.01).em
+    /** Evens out typefaces that look larger or smaller than others at the same size. */
+    const val HeadingScale = 1f
+}
+
+/** Every [Text] without a style of its own takes `bodyLarge`. */
+internal val AppTypography = Typography().let { it.copy(bodyLarge = it.bodyLarge.copy(fontFamily = Fonts.Body)) }
+
+/** A title, from [Type.Title] up; its lines are as far apart as its size asks for. */
+@Composable
+internal fun Heading(text: String, size: TextUnit, modifier: Modifier = Modifier, color: Color = Palette.Text, maxLines: Int = 1) {
+    Text(
+        text,
+        modifier = modifier,
+        color = color,
+        fontFamily = Fonts.Heading,
+        fontWeight = Fonts.HeadingWeight,
+        fontSize = size * Fonts.HeadingScale,
+        letterSpacing = Fonts.HeadingSpacing,
+        lineHeight = 1.2.em,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 /** Corner radii (design review R15): small, medium, large; pills use RoundedCornerShape(50). */
@@ -113,11 +151,13 @@ internal fun TvButton(
     icon: Icon? = null,
     sizedFor: List<String> = emptyList(),
     onLongClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
 ) {
     Button(
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = modifier,
+        enabled = enabled,
+        modifier = if (enabled) modifier else modifier.alpha(0.45f),
         contentPadding = if (large) PaddingValues(horizontal = 22.dp, vertical = 12.dp) else PaddingValues(horizontal = 14.dp, vertical = 7.dp),
         colors = ButtonDefaults.colors(
             containerColor = when {
@@ -127,13 +167,15 @@ internal fun TvButton(
             },
             contentColor = if (selected && !primary) Palette.Bg else Palette.Text,
             focusedContainerColor = Palette.Accent,
-            focusedContentColor = Palette.Text,
+            focusedContentColor = Palette.OnAccent,
+            disabledContainerColor = if (primary) Palette.AccentDim else Palette.Glass,
+            disabledContentColor = Palette.Text,
         ),
         border = ButtonDefaults.border(border = Border(BorderStroke(1.dp, if (primary || selected) Color.Transparent else Palette.Line))),
         scale = ButtonDefaults.scale(focusedScale = ButtonFocusScale),
     ) {
         if (icon != null) {
-            TvIcon(icon, Palette.Text, if (large) 17.dp else 14.dp)
+            TvIcon(icon, LocalContentColor.current, if (large) 17.dp else 14.dp)
             androidx.compose.foundation.layout.Spacer(Modifier.padding(start = if (large) 9.dp else 6.dp))
         }
         val size = if (large) Type.Body else Type.Caption
@@ -158,12 +200,12 @@ internal fun TvIconButton(icon: Icon, description: String, onClick: () -> Unit, 
             containerColor = Palette.Glass,
             contentColor = Palette.Text,
             focusedContainerColor = Palette.Accent,
-            focusedContentColor = Palette.Text,
+            focusedContentColor = Palette.OnAccent,
         ),
         border = ButtonDefaults.border(border = Border(BorderStroke(1.dp, Palette.Line), shape = CircleShape)),
         scale = ButtonDefaults.scale(focusedScale = ButtonFocusScale),
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TvIcon(icon, Palette.Text, 18.dp) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TvIcon(icon, LocalContentColor.current, 18.dp) }
     }
 }
 
@@ -189,8 +231,8 @@ internal fun seedColor(seeds: Int): Color = when {
 }
 
 @Composable
-internal fun SectionTitle(text: String) {
-    Text(text, fontSize = Type.Caption, fontWeight = FontWeight.SemiBold, color = Palette.Text)
+internal fun SectionTitle(text: String, color: Color = Palette.Text) {
+    Text(text, fontSize = Type.Caption, fontWeight = FontWeight.SemiBold, color = color)
 }
 
 /**

@@ -80,6 +80,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
 import io.github.nindzyago.torrentodrive.BuildConfig
 import io.github.nindzyago.torrentodrive.playback.LogEntry
@@ -816,12 +817,12 @@ private fun TrackRow(label: String, selected: Boolean, onClick: () -> Unit, modi
             containerColor = Color.Transparent,
             contentColor = if (selected) Palette.Text else Palette.Muted,
             focusedContainerColor = Palette.Accent,
-            focusedContentColor = Palette.Text,
+            focusedContentColor = Palette.OnAccent,
         ),
         border = ButtonDefaults.border(border = Border(BorderStroke(0.dp, Color.Transparent))),
         scale = ButtonDefaults.scale(focusedScale = 1f),
     ) {
-        Box(Modifier.width(28.dp)) { if (selected) TvIcon(Icon.Check, Palette.Text, 18.dp) }
+        Box(Modifier.width(28.dp)) { if (selected) TvIcon(Icon.Check, LocalContentColor.current, 18.dp) }
         Text(label, fontSize = Type.Body, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     }
 }

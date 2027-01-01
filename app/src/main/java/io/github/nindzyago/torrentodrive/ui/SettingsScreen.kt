@@ -96,7 +96,7 @@ internal fun SettingsScreen(
     val language = remember { AppLanguage.current(context) }
 
     Column(Modifier.fillMaxSize()) {
-        Text(stringResource(R.string.settings), fontSize = Type.Headline, fontWeight = FontWeight.Bold, color = Palette.Text)
+        Heading(stringResource(R.string.settings), Type.Headline)
         Spacer(Modifier.height(24.dp))
         Row(Modifier.fillMaxSize()) {
             // coming back from the right side lands on the open section, not on whichever item is nearest
@@ -180,7 +180,7 @@ private fun NavItem(
 
 @Composable
 private fun SectionHeader(title: String, subtitle: String? = null) {
-    Text(title, fontSize = Type.Title, fontWeight = FontWeight.Bold, color = Palette.Text)
+    Heading(title, Type.Title)
     if (subtitle != null) Text(subtitle, fontSize = Type.Caption, color = Palette.Muted, lineHeight = Type.CaptionLine, modifier = Modifier.width(560.dp))
     Spacer(Modifier.height(4.dp))
 }

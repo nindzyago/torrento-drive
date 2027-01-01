@@ -135,7 +135,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** A tracker didn't answer a search in time. */
 private class TrackerSilent(message: String) : Exception(message)
 
-private sealed interface Screen {
+internal sealed interface Screen {
     data object Home : Screen
     data object Settings : Screen
     data object Favorites : Screen
@@ -446,7 +446,7 @@ fun App(
         }
     }
 
-    MaterialTheme(colorScheme = darkColorScheme(primary = Palette.Accent, background = Palette.Bg, surface = Palette.Surface)) {
+    MaterialTheme(colorScheme = darkColorScheme(primary = Palette.Accent, background = Palette.Bg, surface = Palette.Surface), typography = AppTypography) {
         Box(Modifier.fillMaxSize()) {
             // the RuTracker WebView lives beneath the UI and comes to the front only for sign-in and Cloudflare checks
             AndroidView(
@@ -572,7 +572,13 @@ fun App(
                         favorite = favorites.data[s.item] != null,
                         onFavorite = { toggleFavorite(s.item, s.poster) },
                     )
-                    is Screen.Loading -> LoadingScreen(s, onPlayNow = { startPlayback(s.from, s.file) })
+                    is Screen.Loading -> LoadingScreen(
+                        s,
+                        onPlayNow = { startPlayback(s.from, s.file) },
+                        onCancel = { screen = s.from },
+                        // opened from a shelf or the history there are no results to go back to: look for others
+                        onOthers = { s.from.from?.let { screen = it } ?: search(shortTitle(s.from.item.title)) },
+                    )
                     is Screen.Player -> Unit
                 }
               }
@@ -720,7 +726,7 @@ private fun HomeScreen(
         Box(Modifier.fillMaxSize().padding(start = ScreenGutter, end = ScreenGutter, bottom = ScreenInset)) {
             Column(Modifier.fillMaxSize()) {
                 TrackerStatus(signedIn, unreachable, Modifier.align(Alignment.End).height(48.dp))
-                Text(stringResource(R.string.home_title), fontSize = Type.Hero, fontWeight = FontWeight.Bold, color = Palette.Text, letterSpacing = (-0.5).sp)
+                Heading(stringResource(R.string.home_title), Type.Hero)
                 Spacer(Modifier.height(20.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TvButton(
@@ -946,7 +952,7 @@ private fun ResultsScreen(s: Screen.Results, onOpen: (TorrentItem) -> Unit, isFa
 
     Column(Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(s.query.label, fontSize = Type.Headline, fontWeight = FontWeight.Bold, color = Palette.Text)
+            Heading(s.query.label, Type.Headline)
             Spacer(Modifier.width(12.dp))
             Text(
                 when {
@@ -1067,62 +1073,6 @@ private fun ResultCard(item: TorrentItem, favorite: Boolean, onClick: () -> Unit
                 Text(pluralStringResource(R.plurals.seeds_label, item.seeds), fontSize = Type.Caption, color = Palette.Muted)
             }
         }
-    }
-}
-
-@Composable
-private fun LoadingScreen(s: Screen.Loading, onPlayNow: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-        Text(shortTitle(s.from.item.title), fontSize = Type.Caption, color = Palette.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(8.dp))
-        Text(s.file.name, fontSize = Type.Display, fontWeight = FontWeight.ExtraBold, color = Palette.Text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(700.dp))
-        Spacer(Modifier.height(28.dp))
-        val st = s.stats
-        val progress = if (st != null && st.preloadSize > 0) (st.preloaded.toFloat() / st.preloadSize).coerceIn(0f, 1f) else 0f
-        Row(Modifier.width(570.dp)) {
-            Text(stringResource(R.string.preparing), fontSize = Type.Caption, color = Palette.Text)
-            Spacer(Modifier.weight(1f))
-            Text(
-                if (st != null && st.preloadSize > 0) stringResource(R.string.buffer_of, formatSize(st.preloaded), formatSize(st.preloadSize)) else stringResource(R.string.connecting),
-                fontSize = Type.Caption,
-                color = Palette.Muted,
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        Box(Modifier.width(570.dp).height(6.dp).background(Palette.Glass, Radius.S)) {
-            Box(Modifier.fillMaxWidth(progress).height(6.dp).background(Palette.Accent, Radius.S))
-        }
-        Spacer(Modifier.height(20.dp))
-        st?.let { StatsBlock(it) }
-        Spacer(Modifier.height(24.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TvButton(stringResource(R.string.watch_now), onPlayNow, Modifier.focusRequester(focus), primary = true, large = true, icon = Icon.Play)
-            Spacer(Modifier.width(12.dp))
-            Text(stringResource(R.string.player_auto), fontSize = Type.Caption, color = Palette.Muted)
-        }
-    }
-}
-
-@Composable
-private fun StatsBlock(st: TorrentStats) {
-    Row(horizontalArrangement = Arrangement.spacedBy(44.dp)) {
-        Stat("${st.seeders}", pluralStringResource(R.plurals.seeds_label, st.seeders), seedColor(st.seeders))
-        Stat("${st.activePeers} / ${st.totalPeers}", stringResource(R.string.peers_label))
-        Stat(formatSpeed(st.speedBytes), stringResource(R.string.speed_label))
-    }
-    if (st.seeders == 0) {
-        Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.no_seeds), fontSize = Type.Caption, color = Palette.Accent)
-    }
-}
-
-@Composable
-private fun Stat(value: String, label: String, color: Color = Palette.Text) {
-    Column {
-        Text(value, fontSize = Type.Headline, fontWeight = FontWeight.ExtraBold, color = color)
-        Text(label, fontSize = Type.Caption, color = Palette.Muted)
     }
 }
 

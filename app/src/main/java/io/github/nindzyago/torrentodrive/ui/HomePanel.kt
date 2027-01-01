@@ -117,9 +117,9 @@ private fun PanelHandle(modifier: Modifier, label: String, open: Boolean, onClic
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SectionTitle(label)
+        SectionTitle(label, if (focused) Palette.OnAccent else Palette.Text)
         Spacer(Modifier.width(8.dp))
-        TvIcon(if (open) Icon.ChevronDown else Icon.ChevronUp, Palette.Text, 16.dp)
+        TvIcon(if (open) Icon.ChevronDown else Icon.ChevronUp, if (focused) Palette.OnAccent else Palette.Text, 16.dp)
     }
 }
 

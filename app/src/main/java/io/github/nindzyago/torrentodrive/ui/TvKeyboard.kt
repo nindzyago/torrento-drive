@@ -306,14 +306,14 @@ private fun KeyCap(key: KbKey, layout: KeyboardLayout, confirm: String?, highlig
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (search && confirm == null) {
-                TvIcon(Icon.Search, Palette.Text, 15.dp)
+                TvIcon(Icon.Search, if (highlighted) Palette.OnAccent else Palette.Text, 15.dp)
                 Spacer(Modifier.width(6.dp))
             }
             Text(
                 label,
                 fontSize = if (key.action is KeyAction.Char) Type.Body else Type.Caption,
                 fontWeight = if (search || highlighted) FontWeight.SemiBold else FontWeight.Medium,
-                color = Palette.Text,
+                color = if (highlighted) Palette.OnAccent else Palette.Text,
                 maxLines = 1,
             )
         }

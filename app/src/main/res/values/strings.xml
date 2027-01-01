@@ -55,6 +55,15 @@
     <string name="watch_now">Watch now</string>
     <string name="player_auto">The player opens by itself once the buffer is ready</string>
     <string name="no_seeds">No seeds yet — this torrent may have no live seeders</string>
+    <string name="loading_searching">Looking for seeders</string>
+    <string name="loading_searching_hint">It usually takes a few seconds</string>
+    <string name="loading_nobody">Nobody is sharing this yet</string>
+    <string name="loading_nobody_hint">You can wait while the search goes on, or pick another release</string>
+    <string name="loading_others">Other releases</string>
+    <string name="loading_starts_s">Starts in %d s</string>
+    <string name="loading_starts_min">Starts in %d min</string>
+    <string name="loading_done_of">%1$s of %2$s loaded. The video starts by itself</string>
+    <string name="loading_connected">connected</string>
     <string name="just_now">just now</string>
     <string name="minutes_ago">%d min ago</string>
     <string name="hours_ago">%d h ago</string>

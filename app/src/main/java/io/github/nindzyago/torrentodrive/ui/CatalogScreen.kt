@@ -111,7 +111,7 @@ internal fun ScreenTabs(names: List<String>, selectedNow: () -> Int, focus: List
                 name,
                 fontSize = Type.Caption,
                 fontWeight = FontWeight.SemiBold,
-                color = if (focused) Palette.Text else if (i == selected) Palette.Bg else Palette.Muted,
+                color = if (focused) Palette.OnAccent else if (i == selected) Palette.Bg else Palette.Muted,
                 maxLines = 1,
                 modifier = Modifier
                     .focusRequester(focus[i])
@@ -151,7 +151,7 @@ internal fun CatalogPage(
         item(key = "title") {
             Column(Modifier.padding(horizontal = ScreenGutter)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(kind.title), fontSize = Type.Display, fontWeight = FontWeight.Bold, color = Palette.Text, letterSpacing = (-0.3).sp)
+                    Heading(stringResource(kind.title), Type.Display)
                     if (genres.isNotEmpty()) GenreChips(genres, genre) { if (it == null) view.picked.remove(kind) else view.picked[kind] = it }
                 }
                 view.notes.forEach { Text(it, fontSize = Type.Caption, color = Palette.Warn) }
