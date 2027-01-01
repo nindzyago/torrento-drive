@@ -5,9 +5,6 @@
 - Genres: next to the name of Films, Series and the other screens of the catalogue one can pick comedy, drama, horror and so on,
   and both rows show only those. Genres come from the trackers themselves: from RuTracker's titles and from Rutor's release
   pages, which are read little by little in the background, so the first time some films join their genres a few minutes later.
-
-## 0.10.1
-
 - Favourites tell films and series apart: once there are both, the top has All, Films, Series and so on, next to your own lists.
 - The screens beside Search slide in from the first time on, instead of appearing at once.
 
