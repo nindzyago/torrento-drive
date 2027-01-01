@@ -51,6 +51,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -93,6 +94,7 @@ import io.github.nindzyago.torrentodrive.CatalogKind
 import io.github.nindzyago.torrentodrive.CatalogSwitches
 import io.github.nindzyago.torrentodrive.Favorite
 import io.github.nindzyago.torrentodrive.Favorites
+import io.github.nindzyago.torrentodrive.Genre
 import io.github.nindzyago.torrentodrive.Progress
 import io.github.nindzyago.torrentodrive.QuerySource
 import io.github.nindzyago.torrentodrive.R
@@ -194,6 +196,8 @@ fun App(
     val progress = remember { WatchProgress(context) }
     val searches = remember { SearchHistory(context) }
     val favorites = remember { Favorites(context) }
+    // the genre chosen on each screen of the catalogue, kept while the app is open
+    val catalogGenres = remember { mutableStateMapOf<CatalogKind, Genre>() }
     var favoritesPlace by remember { mutableStateOf(FavoritesPlace()) }
     var favoritesDialog by remember { mutableStateOf<FavoritesDialog?>(null) }
     /** "Added to favourites" and the like, with whether it was added; gone in a moment. */
@@ -380,6 +384,7 @@ fun App(
     // sections or trackers switched on in settings: fetch their shelves on the way back home
     var settingsVisited by remember { mutableStateOf(false) }
     LaunchedEffect(screen) {
+        shelves.paused = screen is Screen.Player || screen is Screen.Loading
         if (screen == Screen.Settings) Metrics.count("feature", "name" to "settings")
         if (screen == Screen.Listening) Metrics.count("feature", "name" to "voice")
         if (screen == Screen.Settings) settingsVisited = true
@@ -515,7 +520,9 @@ fun App(
                         pager = pager,
                         kinds = catalogSwitches.on,
                         catalog = CatalogView(
-                            row = { kind, browse -> shelves.row(kind, browse, switches::isOn) },
+                            row = { kind, browse, genre -> shelves.row(kind, browse, genre, switches::isOn) },
+                            genres = { kind -> shelves.genres(kind, switches::isOn) },
+                            picked = catalogGenres,
                             loading = shelves.loading.value,
                             notes = trackers.filter(switches::isOn).mapNotNull { t ->
                                 when {
