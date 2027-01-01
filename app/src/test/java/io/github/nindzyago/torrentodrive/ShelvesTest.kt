@@ -50,11 +50,11 @@ class ShelvesTest {
         assertEquals(listOf("X"), ok!!.sections["1"]!!.map { it.title })
     }
 
-    @Test fun pickKeepsTenDistinctTitles() {
-        val many = (1..15).flatMap { n -> listOf(item("Фильм $n / Film $n (2026) WEB-DL 1080p"), item("Фильм $n / Film $n (2026) BDRip 2160p")) }
+    @Test fun pickKeepsDistinctTitles() {
+        val many = (1..ShelfRules.POOL + 5).flatMap { n -> listOf(item("Фильм $n / Film $n (2026) WEB-DL 1080p"), item("Фильм $n / Film $n (2026) BDRip 2160p")) }
         val picked = ShelfRules.pick(many)
-        assertEquals(10, picked.size)
-        assertEquals(10, picked.map { ShelfRules.titleKey(it.title) }.distinct().size)
+        assertEquals(ShelfRules.POOL, picked.size)
+        assertEquals(ShelfRules.POOL, picked.map { ShelfRules.titleKey(it.title) }.distinct().size)
         assertTrue(picked.first().title.contains("1080p"))
     }
 
