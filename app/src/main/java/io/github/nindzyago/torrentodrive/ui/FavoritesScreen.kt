@@ -53,14 +53,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Text
+import io.github.nindzyago.torrentodrive.CatalogKind
 import io.github.nindzyago.torrentodrive.Favorite
 import io.github.nindzyago.torrentodrive.Favorites
 import io.github.nindzyago.torrentodrive.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Where one is in favourites: the open list (null: all) and the card to put focus on. */
-internal data class FavoritesPlace(val list: String? = null, val key: String? = null)
+/** Where one is in favourites: the open list or kind (neither: all) and the card to put focus on. */
+internal data class FavoritesPlace(val list: String? = null, val key: String? = null, val kind: CatalogKind? = null)
 
 /** What is open over the screen: a film's menu, a list's menu, or naming a list. */
 internal sealed interface FavoritesDialog {
@@ -71,7 +72,7 @@ internal sealed interface FavoritesDialog {
     data class Rename(val name: String) : FavoritesDialog
 }
 
-/** Favourites: all films, and the user's lists if there are any. OK opens a film, OK held opens its menu. */
+/** Favourites: all of them, films and series apart if there are both, and the user's lists if there are any. OK opens a film, OK held opens its menu. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun FavoritesScreen(
@@ -85,12 +86,15 @@ internal fun FavoritesScreen(
     val data = favorites.data
     val scope = rememberCoroutineScope()
     val list = place.list?.takeIf { it in data.lists }
-    val shown = data.inList(list)
+    val kinds = data.kinds
+    val kind = place.kind?.takeIf { list == null && it in kinds }
+    val shown = if (kind != null) data.ofKind(kind) else data.inList(list)
     val allChip = remember { FocusRequester() }
     val chips = remember(data.lists) { data.lists.associateWith { FocusRequester() } }
+    val kindChips = remember { CatalogKind.entries.associateWith { FocusRequester() } }
     val newList = remember { FocusRequester() }
     val back = remember { FocusRequester() }
-    val selectedChip = if (data.lists.isEmpty()) newList else chips[list] ?: allChip
+    val selectedChip = if (data.lists.isEmpty() && kinds.isEmpty()) newList else kindChips[kind] ?: chips[list] ?: allChip
     // the card in focus and where it stood: when it leaves the list, its neighbour takes over
     var focusedAt by remember { mutableStateOf(0) }
     val wanted = shown.firstOrNull { it.key == place.key } ?: shown.getOrNull(focusedAt.coerceAtMost(shown.lastIndex.coerceAtLeast(0)))
@@ -105,8 +109,11 @@ internal fun FavoritesScreen(
                     Modifier.focusProperties { enter = { selectedChip } }.focusGroup().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(ButtonGap),
                 ) {
-                    if (data.lists.isNotEmpty()) {
-                        TvButton(stringResource(R.string.all_count, data.films.size), { onPlace(FavoritesPlace()) }, Modifier.focusRequester(allChip), selected = list == null)
+                    if (data.lists.isNotEmpty() || kinds.isNotEmpty()) {
+                        TvButton(stringResource(R.string.all_count, data.films.size), { onPlace(FavoritesPlace()) }, Modifier.focusRequester(allChip), selected = list == null && kind == null)
+                    }
+                    kinds.forEach { k ->
+                        TvButton("${stringResource(k.title)} · ${data.ofKind(k).size}", { onPlace(FavoritesPlace(kind = k)) }, Modifier.focusRequester(kindChips.getValue(k)), selected = kind == k)
                     }
                     data.lists.forEach { name ->
                         TvButton(
@@ -141,7 +148,7 @@ internal fun FavoritesScreen(
             itemsIndexed(shown, key = { _, f -> f.key }) { i, film ->
                 val focus = remember { FocusRequester() }
                 // on opening, after a film left, after another list was picked
-                if (film.key == wanted?.key) LaunchedEffect(list, shown.size) { focus.focusSoon() }
+                if (film.key == wanted?.key) LaunchedEffect(list, kind, shown.size) { focus.focusSoon() }
                 // the title under the poster comes into view with it
                 val whole = remember { BringIntoViewRequester() }
                 Box(Modifier.bringIntoViewRequester(whole)) {
@@ -149,7 +156,7 @@ internal fun FavoritesScreen(
                         film.item, film.poster, Modifier.focusRequester(focus),
                         onFocus = {
                             focusedAt = i
-                            if (place.key != film.key) onPlace(FavoritesPlace(list, film.key))
+                            if (place.key != film.key) onPlace(FavoritesPlace(list, film.key, kind))
                             scope.launch { whole.bringIntoView() }
                         },
                         onLongClick = { onDialog(FavoritesDialog.Film(film.key)) },

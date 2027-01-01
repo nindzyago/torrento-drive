@@ -27,10 +27,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -56,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
 import androidx.tv.material3.Text
 import io.github.nindzyago.torrentodrive.CatalogKind
+import io.github.nindzyago.torrentodrive.Genre
 import io.github.nindzyago.torrentodrive.R
 import io.github.nindzyago.torrentodrive.trackers.Browse
 import io.github.nindzyago.torrentodrive.trackers.TorrentItem
@@ -66,7 +69,10 @@ internal data class CatalogReturn(val kind: CatalogKind, val browse: Browse, val
 
 /** What the catalogue's screens show. */
 internal class CatalogView(
-    val row: (CatalogKind, Browse) -> List<TorrentItem>,
+    val row: (CatalogKind, Browse, Genre?) -> List<TorrentItem>,
+    /** The genres a screen can be narrowed to, and the one chosen on each. */
+    val genres: (CatalogKind) -> List<Genre>,
+    val picked: SnapshotStateMap<CatalogKind, Genre>,
     val loading: Boolean,
     /** Above the rows: sign-in needed, refresh failed. */
     val notes: List<String>,
@@ -123,7 +129,7 @@ internal fun ScreenTabs(names: List<String>, selectedNow: () -> Int, focus: List
     }
 }
 
-/** One screen of the catalogue: its name, a row of popular releases and a row of new ones. */
+/** One screen of the catalogue: its name with the genres to narrow it to, a row of popular releases and a row of new ones. */
 @Composable
 internal fun CatalogPage(
     kind: CatalogKind,
@@ -132,8 +138,10 @@ internal fun CatalogPage(
     onRestored: () -> Unit,
     onOpen: (TorrentItem, CatalogReturn) -> Unit,
 ) {
-    val rows by remember(view, kind) {
-        derivedStateOf { listOf(Browse.Popular, Browse.New).map { it to view.row(kind, it) }.filter { it.second.isNotEmpty() } }
+    val genres by remember(view, kind) { derivedStateOf { view.genres(kind) } }
+    val genre = view.picked[kind]?.takeIf { it in genres }
+    val rows by remember(view, kind, genre) {
+        derivedStateOf { listOf(Browse.Popular, Browse.New).map { it to view.row(kind, it, genre) }.filter { it.second.isNotEmpty() } }
     }
     val restoreRow = remember { rows.indexOfFirst { it.first == restore?.browse } }
     // the title with the notes is the list's first item
@@ -142,7 +150,10 @@ internal fun CatalogPage(
     LazyColumn(state = column, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp)) {
         item(key = "title") {
             Column(Modifier.padding(horizontal = ScreenGutter)) {
-                Text(stringResource(kind.title), fontSize = Type.Display, fontWeight = FontWeight.Bold, color = Palette.Text, letterSpacing = (-0.3).sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(kind.title), fontSize = Type.Display, fontWeight = FontWeight.Bold, color = Palette.Text, letterSpacing = (-0.3).sp)
+                    if (genres.isNotEmpty()) GenreChips(genres, genre) { if (it == null) view.picked.remove(kind) else view.picked[kind] = it }
+                }
                 view.notes.forEach { Text(it, fontSize = Type.Caption, color = Palette.Warn) }
                 if (rows.isEmpty()) {
                     Spacer(Modifier.height(12.dp))
@@ -150,7 +161,7 @@ internal fun CatalogPage(
                 }
             }
         }
-        itemsIndexed(rows, key = { _, r -> r.first }) { i, (browse, items) ->
+        itemsIndexed(rows, key = { _, r -> r.first to genre }) { i, (browse, items) ->
             // the row in focus is in view whole, with its name and the films' titles; with the first one the screen's title comes back too
             val whole = remember { BringIntoViewRequester() }
             var size by remember { mutableStateOf(Size.Zero) }
@@ -167,6 +178,21 @@ internal fun CatalogPage(
                 )
                 PosterRow(items, view, i == 0, restore?.takeIf { it.browse == browse }?.itemKey, onRestored) { onOpen(it, CatalogReturn(kind, browse, itemKey(it))) }
             }
+        }
+    }
+}
+
+/** "All" and the genres; focus comes to the chosen one. */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun GenreChips(genres: List<Genre>, picked: Genre?, onPick: (Genre?) -> Unit) {
+    val focus = remember { (listOf<Genre?>(null) + Genre.entries).associateWith { FocusRequester() } }
+    Row(
+        Modifier.padding(start = 14.dp).focusProperties { enter = { focus.getValue(picked) } }.focusGroup().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGap),
+    ) {
+        (listOf<Genre?>(null) + genres).forEach { g ->
+            key(g) { TvButton(stringResource(g?.title ?: R.string.genre_all), { onPick(g) }, Modifier.focusRequester(focus.getValue(g)), selected = g == picked) }
         }
     }
 }

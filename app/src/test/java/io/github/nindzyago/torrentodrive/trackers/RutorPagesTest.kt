@@ -36,7 +36,7 @@ class RutorPagesTest {
         val rows = RutorPages.rows(Jsoup.parse(page("browse-1.html"), "https://rutor.info").body(), "rutor", "Rutor")
         assertEquals(100, rows.size)
         assertTrue(rows.all { it.title.isNotBlank() && it.trackerId == "rutor" })
-        assertEquals(10, ShelfRules.pick(rows).size)
+        assertTrue(ShelfRules.pick(rows).size in 20..ShelfRules.POOL)
     }
 
     @Test fun hostilePagesGiveNothingAndDoNotThrow() {

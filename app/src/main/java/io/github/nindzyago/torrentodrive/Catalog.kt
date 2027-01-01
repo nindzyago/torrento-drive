@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.runtime.mutableStateOf
 import io.github.nindzyago.torrentodrive.trackers.Browse
+import io.github.nindzyago.torrentodrive.trackers.Category
 import io.github.nindzyago.torrentodrive.trackers.TorrentItem
 import io.github.nindzyago.torrentodrive.trackers.TrackerSection
 
@@ -36,6 +37,19 @@ enum class CatalogKind(@param:StringRes val title: Int, val onByDefault: Boolean
         fun of(section: TrackerSection): CatalogKind {
             val title = section.title.lowercase()
             return if (!section.video && notVideo.containsMatchIn(title)) Other else words.firstOrNull { it.second.containsMatchIn(title) }?.first ?: Other
+        }
+
+        /** A single release, by its forum if the tracker names it, otherwise by what its title gives away. */
+        fun of(item: TorrentItem): CatalogKind {
+            val forum = item.forum.lowercase()
+            if (!notVideo.containsMatchIn(forum)) words.firstOrNull { it.second.containsMatchIn(forum) }?.let { return it.first }
+            return when (item.category) {
+                Category.Movies -> Films
+                Category.Series -> Series
+                Category.Cartoons -> Cartoons
+                Category.Docs -> Documentaries
+                Category.Sport, Category.Music, Category.Other -> Other
+            }
         }
     }
 }

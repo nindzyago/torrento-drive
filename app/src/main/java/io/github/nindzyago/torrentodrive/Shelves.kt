@@ -4,11 +4,13 @@ import android.content.Context
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import io.github.nindzyago.torrentodrive.trackers.Browse
+import io.github.nindzyago.torrentodrive.trackers.Fact
 import io.github.nindzyago.torrentodrive.trackers.TorrentItem
 import io.github.nindzyago.torrentodrive.trackers.TrackerProvider
 import io.github.nindzyago.torrentodrive.trackers.TrackerSection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -39,7 +41,10 @@ class ShelfCache(private val dir: File) {
     }
 
     companion object {
-        private const val VERSION = "shelves 1"
+        private const val VERSION = "shelves 2"
+
+        /** Kept 10 releases a section: still shown, but fetched again at once. */
+        private const val SHORT = "shelves 1"
 
         /** Line format: header, "at", then "#<section id>" lines each followed by its items, one per line, tab-separated. */
         fun encode(batch: ShelfBatch): String = buildString {
@@ -56,8 +61,8 @@ class ShelfCache(private val dir: File) {
         /** Returns null for anything that isn't a file we wrote; a damaged item line is skipped. */
         fun decode(text: String): ShelfBatch? {
             val lines = text.lines()
-            if (lines.firstOrNull() != VERSION) return null
-            val at = lines.getOrNull(1)?.toLongOrNull() ?: return null
+            if (lines.firstOrNull() != VERSION && lines.firstOrNull() != SHORT) return null
+            val at = (lines.getOrNull(1)?.toLongOrNull() ?: return null).let { if (lines.first() == SHORT) 0 else it }
             val sections = linkedMapOf<String, MutableList<TorrentItem>>()
             var current: MutableList<TorrentItem>? = null
             for (line in lines.drop(2)) {
@@ -104,15 +109,18 @@ class ShelfCache(private val dir: File) {
 }
 
 object ShelfRules {
-    /** How many releases a shelf shows. */
+    /** How many releases of one section go into a row. */
     const val SIZE = 10
+
+    /** How many are kept of each section: a row of one genre picks from all of them. */
+    const val POOL = 50
 
     /** A shelf list is fetched again once it is older than this. */
     const val TTL_MS = 3 * 60 * 60 * 1000L
 
     /** The same film in five qualities is one card: keep the first (best) release of each title. */
     fun pick(items: List<TorrentItem>): List<TorrentItem> =
-        items.distinctBy { titleKey(it.title) }.take(SIZE)
+        items.distinctBy { titleKey(it.title) }.take(POOL)
 
     fun titleKey(title: String): String =
         title.substringBefore(" / ").substringBefore(" (").substringBefore(" [").substringBefore(" | ")
@@ -240,14 +248,88 @@ class Shelves(
     }
 
     /** A row of the catalogue: the sections of [kind] of all trackers that are on, put together. */
-    fun row(kind: CatalogKind, browse: Browse, isOn: (TrackerProvider) -> Boolean): List<TorrentItem> =
-        CatalogRules.merge(
-            browse,
-            trackers.filter(isOn).flatMap { t ->
-                val batch = batches[t.id to browse] ?: return@flatMap emptyList()
-                t.sections.filter { switches.isOn(t, it) && CatalogKind.of(it) == kind }.mapNotNull { batch.sections[it.id] }
-            },
-        )
+    fun row(kind: CatalogKind, browse: Browse, genre: Genre?, isOn: (TrackerProvider) -> Boolean): List<TorrentItem> =
+        CatalogRules.merge(browse, pool(kind, browse, isOn).map { s -> if (genre == null) s.take(ShelfRules.SIZE) else s.filter { genre in genresOf(it) } })
+
+    /** Everything kept of [kind], by section. */
+    private fun pool(kind: CatalogKind, browse: Browse, isOn: (TrackerProvider) -> Boolean): List<List<TorrentItem>> =
+        trackers.filter(isOn).flatMap { t ->
+            val batch = batches[t.id to browse] ?: return@flatMap emptyList()
+            t.sections.filter { switches.isOn(t, it) && CatalogKind.of(it) == kind }.mapNotNull { batch.sections[it.id] }
+        }
+
+    /** The genres [kind] can be narrowed to. */
+    fun genres(kind: CatalogKind, isOn: (TrackerProvider) -> Boolean): List<Genre> =
+        GenreRules.offered(Browse.entries.flatMap { pool(kind, it, isOn).flatten() }, ::genresOf)
+
+    /** Genres read from release pages, by film: every release of it on every tracker shares them. Kept on disk. */
+    private val found = mutableStateOf(emptyMap<String, Set<Genre>>())
+    private val genreFile = File(context.filesDir, "shelves/genres.txt")
+
+    /** What a title says by itself, worked out once: the film it is and the genres in it. */
+    private val titles = HashMap<String, Pair<String, Set<Genre>>>()
+
+    private fun read(item: TorrentItem) = titles.getOrPut(item.title) { FavoritesData.keyOf(item) to Genre.inTitle(item.title) }
+
+    private fun genresOf(item: TorrentItem): Set<Genre> = read(item).let { (film, own) -> own.ifEmpty { found.value[film].orEmpty() } }
+
+    /** true while a film is playing: looking up genres waits. */
+    var paused = false
+    private var lookingUp: Job? = null
+
+    /**
+     * Genres of the films whose titles don't tell, from their pages, one at a time and unhurried: nobody is waiting for them.
+     * Only on trackers that answer plain requests; RuTracker names genres in titles, and its pages go through the one WebView.
+     */
+    private fun lookUpGenres(isOn: (TrackerProvider) -> Boolean) {
+        lookingUp?.cancel()
+        lookingUp = scope.launch {
+            if (found.value.isEmpty()) found.value = withContext(Dispatchers.IO) { runCatching { GenreRules.decode(genreFile.readText()) }.getOrDefault(emptyMap()) }
+            val plain = trackers.filter { !it.requiresSignIn }.associateBy { it.id }
+            val named = catalog.on.flatMap { kind -> Browse.entries.flatMap { pool(kind, it, isOn).flatten() } }
+            // another tracker's title may name the genres of a film whose own doesn't
+            val news = LinkedHashMap<String, Set<Genre>>()
+            named.forEach { i -> read(i).let { (film, own) -> if (own.isNotEmpty() && film !in found.value) news[film] = own } }
+            var failures = 0
+            for (item in named) {
+                val film = read(item).first
+                val tracker = plain[item.trackerId]
+                if (tracker == null || read(item).second.isNotEmpty() || film in found.value || film in news) continue
+                while (paused) delay(5_000)
+                try {
+                    tracker.details(item)?.let { news[film] = Genre.of(it.facts[Fact.Genre].orEmpty()) }
+                    failures = 0
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    if (++failures == 3) break
+                }
+                // a few at a time: each publishing goes over the open screen's rows again
+                if (news.size >= 15) publish(news)
+                delay(500)
+            }
+            publish(news)
+        }
+    }
+
+    private suspend fun publish(news: MutableMap<String, Set<Genre>>) {
+        if (news.isEmpty()) return
+        val all = (found.value + news).entries.toList().takeLast(GenreRules.MAX).associate { it.key to it.value }
+        news.clear()
+        found.value = all
+        withContext(Dispatchers.IO) {
+            genreFile.parentFile?.mkdirs()
+            val tmp = File(genreFile.path + ".tmp")
+            tmp.writeText(GenreRules.encode(all))
+            if (!tmp.renameTo(genreFile)) { genreFile.delete(); tmp.renameTo(genreFile) }
+        }
+    }
+
+    /** What the catalogue has this release under, if it is there. */
+    fun kindOf(item: TorrentItem): CatalogKind? {
+        val t = trackers.firstOrNull { it.id == item.trackerId } ?: return null
+        val rows = Browse.entries.mapNotNull { batches[t.id to it]?.sections }
+        return t.sections.firstOrNull { s -> rows.any { row -> row[s.id].orEmpty().any { it.link == item.link } } }?.let { CatalogKind.of(it) }
+    }
 
     /** Shows what is on disk, then refreshes what is stale. Trackers that run through a WebView go last. */
     private val refreshing = Mutex()
@@ -276,5 +358,6 @@ class Shelves(
         } finally {
             loading.value = false
         }
+        lookUpGenres(isOn)
     }
 }

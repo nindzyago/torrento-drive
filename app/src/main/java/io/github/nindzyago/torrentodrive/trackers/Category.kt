@@ -18,7 +18,7 @@ enum class Category(@StringRes val label: Int) {
         /** Language-neutral patterns; words of each language come from the language packs. */
         private val common = mapOf(
             Sport to listOf("\\bf1\\b", "ufc", "\\bnba\\b", "\\bnhl\\b", "uefa"),
-            Series to listOf("\\bs\\d{1,2}\\b", "s\\d{1,2}e\\d{1,2}"),
+            Series to listOf("\\bs\\d{1,2}\\b", "s\\d{1,2}e\\d{1,2}", "\\b\\d{1,2}[xх]\\d{2}\\b"),
             Docs to listOf("bbc", "discovery", "national geographic"),
             Music to listOf("lossless", "flac", "\\bmp3\\b"),
             Movies to listOf("hdrip", "bdrip", "web-?dl", "webrip", "remux", "dvdrip", "\\b(720|1080|2160)p\\b"),
