@@ -249,6 +249,13 @@ class Shelves(
             },
         )
 
+    /** What the catalogue has this release under, if it is there. */
+    fun kindOf(item: TorrentItem): CatalogKind? {
+        val t = trackers.firstOrNull { it.id == item.trackerId } ?: return null
+        val rows = Browse.entries.mapNotNull { batches[t.id to it]?.sections }
+        return t.sections.firstOrNull { s -> rows.any { row -> row[s.id].orEmpty().any { it.link == item.link } } }?.let { CatalogKind.of(it) }
+    }
+
     /** Shows what is on disk, then refreshes what is stale. Trackers that run through a WebView go last. */
     private val refreshing = Mutex()
 

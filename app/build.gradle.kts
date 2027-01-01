@@ -16,8 +16,8 @@ android {
         applicationId = "io.github.nindzyago.torrentodrive"
         minSdk = 28
         targetSdk = 36
-        versionCode = 25
-        versionName = "0.10.0"
+        versionCode = 26
+        versionName = "0.10.1"
         // where a test build looks for its updates; empty: GitHub releases
         buildConfigField("String", "LOCAL_UPDATES", "\"\"")
         // where anonymous usage counters go (analytics/, PRIVACY.md); empty, as in every build but the releases: no counters

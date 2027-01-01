@@ -48,6 +48,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -126,6 +127,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** A tracker didn't answer a search in time. */
@@ -353,7 +355,7 @@ fun App(
         val lists = favorites.data.lists.isNotEmpty()
         when {
             known == null -> {
-                favorites.change { it.add(item, poster) }
+                favorites.change { it.add(item, poster, shelves.kindOf(item)) }
                 notice = context.getString(if (lists) R.string.favorites_added_lists else R.string.favorites_added) to true
                 if (poster == null) scope.launch {
                     val provider = trackers.firstOrNull { it.id == item.trackerId } ?: return@launch
@@ -647,7 +649,14 @@ private fun HomeScreen(
     val scope = rememberCoroutineScope()
     val tabFocus = remember(kinds.size) { List(kinds.size + 1) { FocusRequester() } }
     var page by remember { mutableIntStateOf(restore?.let { kinds.indexOf(it.kind) + 1 } ?: 0) }
-    LaunchedEffect(page) { pager.animateScrollToPage(page, animationSpec = tween(350)) }
+    LaunchedEffect(page) { withContext(SteadyClock(coroutineContext[MonotonicFrameClock]!!)) { pager.animateScrollToPage(page, animationSpec = tween(350)) } }
+    // the other screens are built once this one is up, and stay: building one during a slide would hold the slide up
+    var allReady by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(1_000)
+        snapshotFlow { pager.isScrollInProgress }.first { !it }
+        allReady = true
+    }
 
     /** The home screen's initial state: the Search page, focus on Speak. */
     fun focusHome() {
@@ -790,8 +799,7 @@ private fun HomeScreen(
             // pages run from edge to edge of the screen, past the content's insets
             Modifier.weight(1f).bleed(ScreenGutter, ScreenInset),
             userScrollEnabled = false,
-            // the neighbours are ready before they slide in
-            beyondViewportPageCount = 1,
+            beyondViewportPageCount = if (allReady) kinds.size else minOf(1, kinds.size),
         ) { index ->
             Box(
                 Modifier
@@ -836,6 +844,25 @@ private fun TrackerStatus(signedIn: List<String>, unreachable: List<String>, mod
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.trackers_unreachable, unreachable.joinToString(", ")), fontSize = Type.Caption, color = Palette.Warn)
         }
+    }
+}
+
+/**
+ * Time for an animation that must be seen whole: a frame that took long counts as a short one,
+ * so the movement goes on from where it was instead of jumping to where it would have been.
+ */
+private class SteadyClock(private val base: MonotonicFrameClock) : MonotonicFrameClock {
+    private var last = 0L
+    private var now = 0L
+
+    override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R = base.withFrameNanos { t ->
+        now += if (last == 0L) t else (t - last).coerceIn(0L, LONGEST_STEP)
+        last = t
+        onFrame(now)
+    }
+
+    private companion object {
+        const val LONGEST_STEP = 34_000_000L
     }
 }
 

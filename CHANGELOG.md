@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.1
+
+- Favourites tell films and series apart: once there are both, the top has All, Films, Series and so on, next to your own lists.
+- The screens beside Search slide in from the first time on, instead of appearing at once.
+
 ## 0.10.0
 
 - Favourites: hold OK on a film, or press the heart on its page, and it is kept behind the heart at the top. Those who want can

@@ -8,9 +8,12 @@ import io.github.nindzyago.torrentodrive.trackers.TorrentItem
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** A film kept in favourites, with the release it was added from. */
-data class Favorite(val item: TorrentItem, val poster: String? = null, val lists: Set<String> = emptySet()) {
+/** A film kept in favourites, with the release it was added from. [section]: what the catalogue had it under, if it came from there. */
+data class Favorite(val item: TorrentItem, val poster: String? = null, val lists: Set<String> = emptySet(), val section: CatalogKind? = null) {
     val key: String get() = FavoritesData.keyOf(item)
+
+    /** Film, series…: known from the catalogue, otherwise read from the release's forum and title. */
+    val kind: CatalogKind get() = section ?: CatalogKind.of(item)
 }
 
 /**
@@ -19,12 +22,19 @@ data class Favorite(val item: TorrentItem, val poster: String? = null, val lists
  */
 data class FavoritesData(val films: List<Favorite> = emptyList(), val lists: List<String> = emptyList()) {
     private val byKey = films.associateBy { it.key }
+    private val byKind by lazy { films.groupBy { it.kind } }
+
+    /** The kinds to tell apart, in the catalogue's order; none while everything is of one kind. */
+    val kinds: List<CatalogKind> get() = CatalogKind.entries.filter { it in byKind }.takeIf { it.size > 1 }.orEmpty()
+
+    fun ofKind(kind: CatalogKind): List<Favorite> = byKind[kind].orEmpty()
 
     operator fun get(item: TorrentItem): Favorite? = byKey[keyOf(item)]
 
     fun inList(list: String?): List<Favorite> = if (list == null) films else films.filter { list in it.lists }
 
-    fun add(item: TorrentItem, poster: String?) = if (this[item] != null) this else copy(films = listOf(Favorite(item, poster)) + films)
+    fun add(item: TorrentItem, poster: String?, section: CatalogKind? = null) =
+        if (this[item] != null) this else copy(films = listOf(Favorite(item, poster, section = section)) + films)
 
     fun remove(item: TorrentItem) = copy(films = films.filter { it.key != keyOf(item) })
 
@@ -58,7 +68,7 @@ data class FavoritesData(val films: List<Favorite> = emptyList(), val lists: Lis
             val i = f.item
             JSONObject().put("trackerId", i.trackerId).put("tracker", i.tracker).put("title", i.title).put("size", i.size)
                 .put("seeds", i.seeds).put("peers", i.peers).put("link", i.link).put("forum", i.forum).put("page", i.page)
-                .put("poster", f.poster.orEmpty()).put("lists", JSONArray(f.lists.toList()))
+                .put("poster", f.poster.orEmpty()).put("lists", JSONArray(f.lists.toList())).put("section", f.section?.name.orEmpty())
         }))
         .toString()
 
@@ -86,6 +96,7 @@ data class FavoritesData(val films: List<Favorite> = emptyList(), val lists: Lis
                         ),
                         f.optString("poster").ifEmpty { null },
                         strings(f.optJSONArray("lists")).toSet(),
+                        f.optString("section").let { s -> CatalogKind.entries.firstOrNull { it.name == s } },
                     )
                 },
                 strings(o.optJSONArray("lists")),

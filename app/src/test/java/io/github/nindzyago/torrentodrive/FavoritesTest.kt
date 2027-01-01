@@ -40,8 +40,21 @@ class FavoritesTest {
         assertEquals(listOf("Детям", "ПОЗЖЕ"), data.renameList("Позже", "ПОЗЖЕ").lists)
     }
 
+    @Test fun filmsAndSeriesApart() {
+        val series = item("Шерлок / Sherlock [01x01-03 из 03] (2010) BDRip 1080p")
+        val film = item("Дюна / Dune (2021) BDRip 1920x1080")
+        val onlyFilms = FavoritesData().add(film, null)
+        assertEquals(emptyList<CatalogKind>(), onlyFilms.kinds)
+        val data = onlyFilms.add(series, null)
+        assertEquals(listOf(CatalogKind.Films, CatalogKind.Series), data.kinds)
+        assertEquals(listOf(series), data.ofKind(CatalogKind.Series).map { it.item })
+        // the forum's name and, above all, the catalogue know better than the title
+        assertEquals(CatalogKind.Series, CatalogKind.of(film.copy(forum = "Зарубежные сериалы")))
+        assertEquals(CatalogKind.Anime, FavoritesData().add(film, null, CatalogKind.Anime).films.single().kind)
+    }
+
     @Test fun survivesSavingAndGarbage() {
-        val data = FavoritesData().add(old, null).add(new, "http://p").addList("Детям").toggle(new, "Детям")
+        val data = FavoritesData().add(old, null).add(new, "http://p", CatalogKind.Series).addList("Детям").toggle(new, "Детям")
         assertEquals(data, FavoritesData.decode(data.encode()))
         assertEquals(FavoritesData(), FavoritesData.decode(""))
         assertEquals(FavoritesData(), FavoritesData.decode("{\"films\":1}"))
