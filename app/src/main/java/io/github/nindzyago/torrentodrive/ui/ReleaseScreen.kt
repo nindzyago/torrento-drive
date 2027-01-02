@@ -1,5 +1,6 @@
 package io.github.nindzyago.torrentodrive.ui
 
+import androidx.compose.foundation.layout.fillMaxHeight
 import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
@@ -106,7 +107,7 @@ internal fun ReleaseScreen(
 
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
         // left: poster and the torrent's own numbers
-        Column(Modifier.width(210.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.width(210.dp).fillMaxHeight().window(r.item.tracker), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PosterImage(r.poster, title, 90.sp, Modifier.fillMaxWidth().height(290.dp).clip(Radius.M))
             Spacer(Modifier.height(4.dp))
             val seeds = maxOf(r.item.seeds, r.stats?.seeders ?: 0)
@@ -132,7 +133,7 @@ internal fun ReleaseScreen(
         }
 
         // right: what the film is, the button, the episodes
-        LazyColumn(Modifier.weight(1f), state = list, verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp, horizontal = 4.dp)) {
+        LazyColumn(Modifier.weight(1f).fillMaxHeight().window(title), state = list, verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp, horizontal = 4.dp)) {
             item(key = "head") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Heading(title, Type.Headline, maxLines = 2)

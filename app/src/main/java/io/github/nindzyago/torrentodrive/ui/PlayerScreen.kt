@@ -608,7 +608,8 @@ private fun SeekBar(position: Long, duration: Long, buffered: Long, onSeek: (Lon
                 }
                 .focusable()
                 .background(Palette.Glass, Radius.S)
-                .then(if (focused) Modifier.border(1.dp, Palette.Accent, Radius.S) else Modifier),
+                .then(if (focused) Modifier.border(1.dp, Palette.Accent, Radius.S) else Modifier)
+                .cells(),
         ) {
             val total = duration.coerceAtLeast(1L).toFloat()
             Box(Modifier.fillMaxWidth((buffered / total).coerceIn(0f, 1f)).height(if (focused) 8.dp else 5.dp).background(Color(0x33FFFFFF), Radius.S))
@@ -811,7 +812,7 @@ private fun TrackRow(label: String, selected: Boolean, onClick: () -> Unit, modi
     Button(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().padding(vertical = 2.dp),
-        shape = ButtonDefaults.shape(Radius.Button),
+        shape = ButtonDefaults.shape(Radius.Row),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
         colors = ButtonDefaults.colors(
             containerColor = Color.Transparent,

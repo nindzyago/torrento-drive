@@ -1,5 +1,6 @@
 package io.github.nindzyago.torrentodrive.ui
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
@@ -36,7 +37,17 @@ fun BoxScope.Backdrop(dense: Boolean = false, shift: () -> Float = { 0f }) {
     Box(Modifier.matchParentSize().graphicsLayer {
         compositingStrategy = CompositingStrategy.Offscreen
         translationX = shift() * size.width
-    }) { BackdropLayers(dense) }
+    }) { if (Style.windows) Glimmer() else BackdropLayers(dense) }
+}
+
+/** The wallpaper behind the windows, see [Style.windows]. */
+@Composable
+private fun BoxScope.Glimmer() {
+    Box(Modifier.matchParentSize().drawBehind {
+        drawRect(Palette.Bg)
+        drawRect(Brush.radialGradient(listOf(Palette.Accent.copy(alpha = 0.3f), Color.Transparent), Offset(size.width * 0.9f, size.height * 0.1f), size.width * 0.55f))
+        drawRect(Brush.radialGradient(listOf(Palette.Good.copy(alpha = 0.16f), Color.Transparent), Offset(0f, size.height), size.width * 0.45f))
+    })
 }
 
 @Composable

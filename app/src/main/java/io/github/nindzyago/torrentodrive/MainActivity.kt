@@ -1,5 +1,6 @@
 package io.github.nindzyago.torrentodrive
 
+import io.github.nindzyago.torrentodrive.ui.Style
 import android.app.SearchManager
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -41,6 +42,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Style.load(this)
         Metrics.start(this)
         Wishes.start(this)
         PlaybackLog(this).catchCrashes()

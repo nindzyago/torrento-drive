@@ -1,5 +1,8 @@
 package io.github.nindzyago.torrentodrive.ui
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -725,34 +728,37 @@ private fun HomeScreen(
         Box(Modifier.fillMaxSize().padding(start = ScreenGutter, end = ScreenGutter, bottom = ScreenInset)) {
             Column(Modifier.fillMaxSize()) {
                 TrackerStatus(signedIn, unreachable, Modifier.align(Alignment.End).height(48.dp))
-                Heading(stringResource(R.string.home_title), Type.Hero)
-                Spacer(Modifier.height(20.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TvButton(
-                        stringResource(R.string.speak), onVoice,
-                        Modifier.focusRequester(voiceFocus).onFocusChanged { voiceFocused = it.isFocused },
-                        primary = true, large = true, icon = Icon.Mic,
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    SearchField(
-                        typed, stringResource(R.string.search_hint),
-                        editing = keyboardOpen,
-                        onOpen = { openKeyboard(onSearchKey = typed.isNotBlank()) },
-                        modifier = Modifier
-                            .width(345.dp)
-                            .focusRequester(fieldFocus)
-                            .onFocusChanged {
-                                fieldFocused = it.hasFocus
-                                if (it.hasFocus) keyboardOpen = false
-                            }
-                            // Right goes up to the header buttons, not to a search suggestion that happens to stick out below
-                            .focusProperties { right = if (update != null) updateFocus else settingsFocus },
-                    )
-                }
-                if (!keyboardOpen && (fieldFocused || suggestionsFocused)) {
-                    Column(Modifier.onFocusChanged { suggestionsFocused = it.hasFocus }) {
-                        RecentQueries(stringResource(R.string.recent_typed), Icon.Search, searches.typed) { pick(it, spoken = false) }
-                        RecentQueries(stringResource(R.string.recent_spoken), Icon.Mic, searches.voice) { pick(it, spoken = true) }
+                if (Style.windows) Spacer(Modifier.height(16.dp))
+                Column(Modifier.fillMaxWidth().window(stringResource(R.string.tab_search), 16.dp)) {
+                    if (Style.windows) Prompt(stringResource(R.string.home_title)) else Heading(stringResource(R.string.home_title), Type.Hero)
+                    Spacer(Modifier.height(20.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TvButton(
+                            stringResource(R.string.speak), onVoice,
+                            Modifier.focusRequester(voiceFocus).onFocusChanged { voiceFocused = it.isFocused },
+                            primary = true, large = true, icon = Icon.Mic,
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        SearchField(
+                            typed, stringResource(R.string.search_hint),
+                            editing = keyboardOpen,
+                            onOpen = { openKeyboard(onSearchKey = typed.isNotBlank()) },
+                            modifier = Modifier
+                                .width(345.dp)
+                                .focusRequester(fieldFocus)
+                                .onFocusChanged {
+                                    fieldFocused = it.hasFocus
+                                    if (it.hasFocus) keyboardOpen = false
+                                }
+                                // Right goes up to the header buttons, not to a search suggestion that happens to stick out below
+                                .focusProperties { right = if (update != null) updateFocus else settingsFocus },
+                        )
+                    }
+                    if (!keyboardOpen && (fieldFocused || suggestionsFocused)) {
+                        Column(Modifier.onFocusChanged { suggestionsFocused = it.hasFocus }) {
+                            RecentQueries(stringResource(R.string.recent_typed), Icon.Search, searches.typed) { pick(it, spoken = false) }
+                            RecentQueries(stringResource(R.string.recent_spoken), Icon.Mic, searches.voice) { pick(it, spoken = true) }
+                        }
                     }
                 }
                 Spacer(Modifier.weight(1f))
@@ -784,7 +790,15 @@ private fun HomeScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().drawBehind {
+                // a theme with windows has a bar along the upper edge of the screen
+                val side = ScreenGutter.toPx()
+                val top = ScreenInset.toPx()
+                if (Style.windows) drawRect(Palette.Bg, Offset(-side, -top), Size(size.width + 2 * side, size.height + top + 8.dp.toPx()))
+            },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Logo(36.dp)
             Box(Modifier.weight(1f).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                 if (kinds.isNotEmpty()) ScreenTabs(listOf(stringResource(R.string.tab_search)) + kinds.map { stringResource(it.title) }, { page }, tabFocus) { page = it }
@@ -907,6 +921,16 @@ private fun RecentQueries(label: String, icon: Icon, queries: List<String>, onPi
     }
 }
 
+/** The question of the home screen as a line to type on. */
+@Composable
+private fun Prompt(text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Heading("❯ ", Type.Hero, color = Palette.Accent)
+        Heading(text, Type.Hero)
+        Box(Modifier.padding(start = 6.dp).size(18.dp, 38.dp).background(Palette.Accent))
+    }
+}
+
 @Composable
 private fun HistoryCard(e: WatchEntry, progress: Progress?, modifier: Modifier = Modifier, onClick: () -> Unit) {
     TvCard(onClick, modifier.width(202.dp)) {
@@ -988,7 +1012,7 @@ private fun ResultsScreen(s: Screen.Results, onOpen: (TorrentItem) -> Unit, isFa
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (Style.windows) 22.dp else 12.dp))
         val firstFocus = remember { FocusRequester() }
         LaunchedEffect(s.items) { if (items.isNotEmpty()) runCatching { firstFocus.requestFocus() } }
         if (s.items == null) {
@@ -998,7 +1022,9 @@ private fun ResultsScreen(s: Screen.Results, onOpen: (TorrentItem) -> Unit, isFa
         LazyColumn(
             Modifier
                 .focusProperties { exit = { if (it == FocusDirection.Up && hasChips) selectedChip else FocusRequester.Default } }
-                .focusGroup(),
+                .focusGroup()
+                .fillMaxSize()
+                .window(out = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(vertical = 6.dp, horizontal = 4.dp),
         ) {

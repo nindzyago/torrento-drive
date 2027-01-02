@@ -138,7 +138,7 @@ internal fun FavoritesScreen(
         }
         LazyVerticalGrid(
             GridCells.Fixed(6),
-            Modifier.bleed(0.dp, ScreenInset).focusProperties { exit = { if (it == FocusDirection.Up) selectedChip else FocusRequester.Default } }.focusGroup(),
+            (if (Style.windows) Modifier.fillMaxSize().window(out = 8.dp) else Modifier.bleed(0.dp, ScreenInset)).focusProperties { exit = { if (it == FocusDirection.Up) selectedChip else FocusRequester.Default } }.focusGroup(),
             state = grid,
             contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 6.dp, bottom = ScreenInset),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -319,7 +319,7 @@ internal fun FavoriteMark(modifier: Modifier = Modifier) {
 @Composable
 internal fun Notice(text: String, added: Boolean, modifier: Modifier = Modifier) {
     Row(
-        modifier.padding(bottom = 24.dp).background(Palette.SurfaceHi, Radius.M).border(1.dp, Palette.Line, Radius.M).padding(horizontal = 20.dp, vertical = 12.dp),
+        modifier.padding(bottom = 24.dp).background(Palette.SurfaceHi, Radius.Note).border(1.dp, Palette.Line, Radius.Note).padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TvIcon(if (added) Icon.Heart else Icon.HeartOutline, Palette.Accent, 18.dp)

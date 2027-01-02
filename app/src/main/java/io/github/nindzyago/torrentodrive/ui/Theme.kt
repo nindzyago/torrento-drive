@@ -39,7 +39,7 @@ internal object Palette {
     val Muted = Color(0xFFA3A8B2)
     val Accent = Color(0xFFFF6A3D)
     /** Text and icons on [Accent], that is on whatever has the focus. */
-    val OnAccent = Text
+    val OnAccent: Color get() = if (Style.windows) Bg else Text
     val AccentSoft = Color(0xFFFF8A66)
     val AccentDim = Color(0x66FF6A3D)
     val Good = Color(0xFF3DDC97)
@@ -69,7 +69,7 @@ internal val ScreenInset = 28.dp
 internal val Accent = Palette.Accent
 internal val Muted = Palette.Muted
 
-private val CardShape = Radius.M
+private val CardShape get() = Radius.M
 
 /** Remote-friendly card: when focused, slightly lighter, with an accent frame, a glow and a slight scale-up, less for a [wide] one. */
 @Composable
@@ -79,7 +79,7 @@ internal fun TvCard(onClick: () -> Unit, modifier: Modifier = Modifier, onLongCl
         onLongClick = onLongClick,
         modifier = modifier,
         shape = CardDefaults.shape(CardShape),
-        colors = CardDefaults.colors(containerColor = Palette.Surface, focusedContainerColor = Palette.SurfaceHi),
+        colors = CardDefaults.colors(containerColor = CardFill, focusedContainerColor = Palette.SurfaceHi),
         border = CardDefaults.border(
             border = Border(BorderStroke(0.dp, Color.Transparent), shape = CardShape),
             focusedBorder = Border(FocusRing, shape = CardShape),
@@ -115,18 +115,14 @@ internal fun TvButton(
         shape = ButtonDefaults.shape(Radius.Button),
         contentPadding = if (large) PaddingValues(horizontal = 22.dp, vertical = 12.dp) else PaddingValues(horizontal = 14.dp, vertical = 7.dp),
         colors = ButtonDefaults.colors(
-            containerColor = when {
-                primary -> Palette.AccentDim
-                selected -> Palette.Text
-                else -> Palette.Glass
-            },
+            containerColor = buttonFill(primary, selected),
             contentColor = if (selected && !primary) Palette.Bg else Palette.Text,
             focusedContainerColor = Palette.Accent,
             focusedContentColor = Palette.OnAccent,
-            disabledContainerColor = if (primary) Palette.AccentDim else Palette.Glass,
+            disabledContainerColor = buttonFill(primary),
             disabledContentColor = Palette.Text,
         ),
-        border = ButtonDefaults.border(border = Border(BorderStroke(1.dp, if (primary || selected) Color.Transparent else Palette.Line), shape = Radius.Button)),
+        border = ButtonDefaults.border(border = buttonBorder(primary, selected)),
         scale = ButtonDefaults.scale(focusedScale = ButtonFocusScale),
         glow = ButtonDefaults.glow(focusedGlow = FocusGlow),
     ) {
@@ -144,7 +140,7 @@ internal fun TvButton(
     }
 }
 
-/** Square button with just an icon, the size of a [TvButton]; [description] is read out by accessibility services. */
+/** Button with just an icon, the size of a [TvButton]; [description] is read out by accessibility services. */
 @Composable
 internal fun TvIconButton(icon: Icon, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Button(
@@ -153,12 +149,12 @@ internal fun TvIconButton(icon: Icon, description: String, onClick: () -> Unit, 
         shape = ButtonDefaults.shape(Radius.Button),
         contentPadding = PaddingValues(0.dp),
         colors = ButtonDefaults.colors(
-            containerColor = Palette.Glass,
+            containerColor = buttonFill(),
             contentColor = Palette.Text,
             focusedContainerColor = Palette.Accent,
             focusedContentColor = Palette.OnAccent,
         ),
-        border = ButtonDefaults.border(border = Border(BorderStroke(1.dp, Palette.Line), shape = Radius.Button)),
+        border = ButtonDefaults.border(border = buttonBorder()),
         scale = ButtonDefaults.scale(focusedScale = ButtonFocusScale),
         glow = ButtonDefaults.glow(focusedGlow = FocusGlow),
     ) {

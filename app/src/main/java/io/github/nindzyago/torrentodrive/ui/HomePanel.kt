@@ -1,5 +1,6 @@
 package io.github.nindzyago.torrentodrive.ui
 
+import androidx.compose.foundation.border
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -46,7 +47,7 @@ import io.github.nindzyago.torrentodrive.trackers.TorrentItem
 private val PanelBleed = 24.dp
 
 /** Rounded only on the left: on the right the panel runs off the screen edge. */
-private val PanelShape = RoundedCornerShape(
+private val PanelShape get() = RoundedCornerShape(
     topStart = Radius.L.topStart,
     bottomStart = Radius.L.bottomStart,
     topEnd = CornerSize(0.dp),
@@ -77,6 +78,7 @@ internal fun ContinuePanel(empty: Boolean, content: @Composable (firstCard: Focu
                 layout(constraints.maxWidth, placeable.height) { placeable.place(-left, 0) }
             }
             .background(if (open) Palette.Bg.copy(alpha = 0.82f) else Color.Transparent, PanelShape)
+            .then(if (Style.windows) Modifier.border(FocusRing.width, if (open) Palette.Accent else Palette.Line, PanelShape) else Modifier)
             .padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
     ) {
         PanelHandle(

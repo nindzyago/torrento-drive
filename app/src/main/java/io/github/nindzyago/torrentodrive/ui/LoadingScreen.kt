@@ -77,8 +77,8 @@ internal fun LoadingScreen(s: Screen.Loading, onPlayNow: () -> Unit, onCancel: (
     val phase = loadPhase(st, waited)
     val title = shortTitle(s.from.item.title)
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(44.dp), verticalAlignment = Alignment.CenterVertically) {
-        PosterImage(s.from.poster, title, 90.sp, Modifier.size(264.dp, PosterHeight).clip(Radius.M))
-        Column(Modifier.weight(1f).height(PosterHeight)) {
+        PosterImage(s.from.poster, title, 90.sp, Modifier.window(s.from.item.tracker).size(264.dp, PosterHeight).clip(Radius.M))
+        Column(Modifier.weight(1f).height(PosterHeight).window(stringResource(R.string.loading_window))) {
             Heading(title, Type.Display, maxLines = 2)
             Spacer(Modifier.height(6.dp))
             Text(fileLine(s), fontSize = Type.Body, color = Palette.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -157,7 +157,7 @@ private fun Buttons(phase: LoadPhase, onPlayNow: () -> Unit, onCancel: () -> Uni
 /** [progress] null: nothing to measure yet; then a part of the bar runs along while [moving]. */
 @Composable
 private fun Bar(progress: Float?, moving: Boolean) {
-    Box(Modifier.fillMaxWidth().height(10.dp).clip(Radius.S).background(Palette.Text.copy(alpha = 0.16f))) {
+    Box(Modifier.fillMaxWidth().height(if (Style.windows) 20.dp else 10.dp).cells().clip(Radius.S).background(Palette.Text.copy(alpha = 0.16f))) {
         if (progress != null) {
             Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(Palette.Accent, Radius.S))
         } else if (moving) {
