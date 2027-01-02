@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.0
+
+- The light bulb is in the player too: the film stops, you say what the app is missing, and the film goes on from the same place.
+- A larger buffer: about 100 MB ahead on a box with 2 GB instead of 60, so a film rides out longer pauses of a slow release. It
+  fills while the film plays; the wait before the start is as short as before.
+- Back from a film's page brings favourites back exactly as they were, as it already does with Films and Series.
+
 ## 0.13.1
 
 - Back from a film's page brings the catalogue back exactly as it was. Before, the row started from that film and then slid to its

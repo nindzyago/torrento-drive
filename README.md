@@ -67,7 +67,7 @@ Or download `torrento-drive.apk` from
 - **Wishes by voice**: the light bulb next to settings. Say what the app is missing, check the text and
   send it to the author.
 - **Streams instead of downloading.** Only the part around the place you are watching is downloaded,
-  into a memory cache of 64 to 256 MB; nothing is written to the TV's storage. A buffering
+  into a memory cache of 64 to 384 MB; nothing is written to the TV's storage. A buffering
   screen shows seeds, peers and speed and the video starts once the buffer is ready.
 - **Built-in player** (Media3) with next-episode auto-play and resume where you stopped.
   Any external player can still be used.

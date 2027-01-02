@@ -59,8 +59,19 @@ import io.github.nindzyago.torrentodrive.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Where one is in favourites: the open list or kind (neither: all) and the card to put focus on. */
-internal data class FavoritesPlace(val list: String? = null, val key: String? = null, val kind: CatalogKind? = null)
+/** Where one is in favourites: the open list or kind (neither: all), the card to put focus on, and how the cards were scrolled when it was opened. */
+internal data class FavoritesPlace(val list: String? = null, val key: String? = null, val kind: CatalogKind? = null, val scroll: ScrollSpot? = null) {
+    /** How to scroll [keys] at the start: as it was, if the card is still on the screen then, else from the card's row. */
+    fun start(keys: List<String>): ScrollSpot {
+        val at = keys.indexOf(key).coerceAtLeast(0)
+        return scroll?.takeIf { at in it.index until it.index + SEEN } ?: ScrollSpot(at)
+    }
+
+    private companion object {
+        /** Cards that are surely on the screen after the first visible one: two rows. */
+        const val SEEN = 12
+    }
+}
 
 /** What is open over the screen: a film's menu, a list's menu, or naming a list. */
 internal sealed interface FavoritesDialog {
@@ -97,7 +108,8 @@ internal fun FavoritesScreen(
     // the card in focus and where it stood: when it leaves the list, its neighbour takes over
     var focusedAt by remember { mutableStateOf(0) }
     val wanted = shown.firstOrNull { it.key == place.key } ?: shown.getOrNull(focusedAt.coerceAtMost(shown.lastIndex.coerceAtLeast(0)))
-    val grid = rememberLazyGridState(initialFirstVisibleItemIndex = remember { shown.indexOfFirst { it.key == place.key }.coerceAtLeast(0) })
+    val start = remember { place.start(shown.map { it.key }) }
+    val grid = rememberLazyGridState(start.index, start.offset)
 
     Column(Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -159,7 +171,10 @@ internal fun FavoritesScreen(
                             scope.launch { whole.bringIntoView() }
                         },
                         onLongClick = { onDialog(FavoritesDialog.Film(film.key)) },
-                    ) { onOpen(film) }
+                    ) {
+                        onPlace(FavoritesPlace(list, film.key, kind, ScrollSpot(grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset)))
+                        onOpen(film)
+                    }
                 }
             }
         }

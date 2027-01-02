@@ -427,13 +427,13 @@ fun App(
         screen = Screen.Player(Screen.Files(null, item, hash = DEMO_HASH, files = files), files.first())
     }
     // without the permission there's no warmup, but we still try recognition
-    var listenFor by remember { mutableStateOf<Screen>(Screen.Listening) }
-    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { screen = listenFor }
-    fun listen(target: Screen) {
+    var afterMic by remember { mutableStateOf<() -> Unit>({}) }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { afterMic() }
+    fun askMic(then: () -> Unit) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            screen = target
+            then()
         } else {
-            listenFor = target
+            afterMic = then
             micPermission.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
@@ -487,6 +487,8 @@ fun App(
                           Metrics.count("feature", "name" to "external_player")
                           playExternal(streamUrl(hash, f), f)
                       },
+                      askMic = ::askMic,
+                      wish = { onClose -> WishScreen(warmup, onClose) },
                       onExit = { screen = from },
                   )
               } else {
@@ -506,8 +508,8 @@ fun App(
                         onUpdate = { installUpdate() },
                         signedIn = trackers.filter { it.requiresSignIn && it.isSignedIn }.map { it.name },
                         history = history.entries,
-                        onVoice = { listen(Screen.Listening) },
-                        onWish = { listen(Screen.Wish) },
+                        onVoice = { askMic { screen = Screen.Listening } },
+                        onWish = { askMic { screen = Screen.Wish } },
                         searches = searches,
                         onSearch = { q, src -> search(q, src) },
                         unreachable = trackers.filter { switches.isOn(it) && Connection.reach[it.id]?.let { r -> r.method == null } == true }.map { it.name },
