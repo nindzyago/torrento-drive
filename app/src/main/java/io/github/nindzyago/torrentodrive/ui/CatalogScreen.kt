@@ -1,5 +1,7 @@
 package io.github.nindzyago.torrentodrive.ui
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,7 +24,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -109,6 +110,9 @@ internal class CatalogView(
 
 private val PosterSize = DpSize(136.dp, 204.dp)
 
+/** Between a window's frame and the posters in it. */
+private val WindowInset = 14.dp
+
 /** The height of the screen's title above the first row. */
 private val TitleRoom = 60.dp
 
@@ -132,10 +136,10 @@ internal fun ScreenTabs(names: List<String>, selectedNow: () -> Int, focus: List
         names.forEachIndexed { i, name ->
             var focused by remember { mutableStateOf(false) }
             Text(
-                name,
+                if (Style.windows) "${i + 1} $name" else name,
                 fontSize = Type.Caption,
                 fontWeight = FontWeight.SemiBold,
-                color = if (focused) Palette.Text else if (i == selected) Palette.Bg else Palette.Muted,
+                color = if (focused) Palette.OnAccent else if (i != selected) Palette.Muted else if (Style.windows) Palette.Text else Palette.Bg,
                 maxLines = 1,
                 modifier = Modifier
                     .focusRequester(focus[i])
@@ -144,8 +148,14 @@ internal fun ScreenTabs(names: List<String>, selectedNow: () -> Int, focus: List
                         focused = it.isFocused
                         if (it.isFocused) onSelect(i)
                     }
-                    .clip(RoundedCornerShape(50))
-                    .background(if (focused) Palette.Accent else if (i == selected) Palette.Text else Color.Transparent)
+                    .focusGlow(focused, Radius.Button)
+                    .clip(Radius.Button)
+                    .background(if (focused) Palette.Accent else if (i == selected && !Style.windows) Palette.Text else Color.Transparent)
+                    .drawBehind {
+                        // a numbered workspace, the open one underlined
+                        val line = 2.dp.toPx()
+                        if (Style.windows && i == selected) drawRect(Palette.Accent, Offset(0f, size.height - line), Size(size.width, line))
+                    }
                     .clickable { focusManager.moveFocus(FocusDirection.Down) }
                     .padding(horizontal = 16.dp, vertical = 7.dp),
             )
@@ -177,7 +187,7 @@ internal fun CatalogPage(
         item(key = "title") {
             Column(Modifier.padding(horizontal = ScreenGutter)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(kind.title), fontSize = Type.Display, fontWeight = FontWeight.Bold, color = Palette.Text, letterSpacing = (-0.3).sp)
+                    Heading(stringResource(kind.title), Type.Display)
                     if (genres.isNotEmpty()) GenreChips(genres, genre) { if (it == null) view.picked.remove(kind) else view.picked[kind] = it }
                 }
                 view.notes.forEach { Text(it, fontSize = Type.Caption, color = Palette.Warn) }
@@ -192,13 +202,15 @@ internal fun CatalogPage(
             val whole = remember { BringIntoViewRequester() }
             var size by remember { mutableStateOf(Size.Zero) }
             val above = with(LocalDensity.current) { if (i == 0) TitleRoom.toPx() else 0f }
+            val name = stringResource(if (browse == Browse.Popular) R.string.shelf_popular else R.string.shelf_new)
             Column(
-                Modifier.bringIntoViewRequester(whole).onSizeChanged { size = it.toSize() }.padding(top = 12.dp).onFocusChanged {
+                Modifier.bringIntoViewRequester(whole).onSizeChanged { size = it.toSize() }.padding(top = if (Style.windows) 24.dp else 12.dp).onFocusChanged {
                     if (it.hasFocus) scope.launch { whole.bringIntoView(Rect(0f, -above, size.width, size.height)) }
-                },
+                }.then(if (Style.windows) Modifier.padding(horizontal = ScreenGutter - WindowInset).window(name, 0.dp).padding(start = 2.dp, top = 10.dp, end = 2.dp, bottom = 8.dp) else Modifier),
             ) {
-                Text(
-                    stringResource(if (browse == Browse.Popular) R.string.shelf_popular else R.string.shelf_new),
+                // a window has its name on the frame
+                if (!Style.windows) Text(
+                    name,
                     fontSize = Type.Caption, fontWeight = FontWeight.SemiBold, color = Palette.Muted,
                     modifier = Modifier.padding(horizontal = ScreenGutter),
                 )
@@ -246,7 +258,7 @@ private fun PosterRow(
         // Up and Down come back to the card left in this row; the first time, Down from the screen's name takes its first card
         modifier = if (firstRow && row.firstVisibleItemIndex == 0) Modifier.focusRestorer(first) else Modifier.focusRestorer(),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
-        contentPadding = PaddingValues(horizontal = ScreenGutter, vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = if (Style.windows) WindowInset - 2.dp else ScreenGutter, vertical = 8.dp),
     ) {
         itemsIndexed(items, key = { _, it -> itemKey(it) }) { n, item ->
             // a poster found for one card must not redraw all the others

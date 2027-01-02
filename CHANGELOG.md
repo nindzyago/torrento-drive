@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.13.0
+
+- **Themes**: **Settings → Appearance** has three. *Classic* is the look from before the last version, with round buttons, and it is
+  the one you get until you choose another. *Techno* is the look of the last version. *Omarchy* puts everything into windows with thin
+  frames and a typewriter font, in the manner of Omarchy Linux. The colours are the same in all of them.
+- **Fonts**: the font can be chosen apart from the theme: Roboto, Tektur with Golos, JetBrains Mono, Onest or Exo 2. What you pick
+  is seen at once.
+
+## 0.12.0
+
+- A new look: titles in Tektur, everything else in Golos Text, buttons and cards with softer corners, and a soft glow around
+  whatever has the focus. The colours stay as they were.
+- The screen shown while a film loads is made anew: the film's name instead of the file's, its poster, the percent and how many
+  seconds are left. Nothing jumps on it any more, and "nobody is sharing" appears only after the search had its time, together
+  with a button to other releases. **Cancel** goes back.
+- Long titles in two lines no longer run into each other.
+
 ## 0.11.0
 
 - Genres: next to the name of Films, Series and the other screens of the catalogue one can pick comedy, drama, horror and so on,

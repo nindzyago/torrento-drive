@@ -8,10 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,7 +24,9 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
+import io.github.nindzyago.torrentodrive.R
 
 /** Palette: dark graphite, a single "nitro" accent, green/yellow only for torrent health. */
 internal object Palette {
@@ -39,6 +38,8 @@ internal object Palette {
     val Text = Color(0xFFF2F3F5)
     val Muted = Color(0xFFA3A8B2)
     val Accent = Color(0xFFFF6A3D)
+    /** Text and icons on [Accent], that is on whatever has the focus. */
+    val OnAccent: Color get() = if (Style.windows) Bg else Text
     val AccentSoft = Color(0xFFFF8A66)
     val AccentDim = Color(0x66FF6A3D)
     val Good = Color(0xFF3DDC97)
@@ -56,18 +57,8 @@ internal object Type {
     val CaptionLine = 20.sp
 }
 
-/** Corner radii (design review R15): small, medium, large; pills use RoundedCornerShape(50). */
-internal object Radius {
-    val S = RoundedCornerShape(8.dp)
-    val M = RoundedCornerShape(12.dp)
-    val L = RoundedCornerShape(16.dp)
-}
-
 /** Space between buttons in a row: room for the focused button's scale-up and its rounded ends. */
 internal val ButtonGap = 12.dp
-
-/** How much a focused button grows; the TV default (1.1) sticks out of rows and gets its rounded ends cut off. */
-private const val ButtonFocusScale = 1.05f
 
 /** Left and right inset of the screens' content from the screen edge (rows that scroll sideways bleed past it on the right). */
 internal val ScreenGutter = 44.dp
@@ -78,22 +69,23 @@ internal val ScreenInset = 28.dp
 internal val Accent = Palette.Accent
 internal val Muted = Palette.Muted
 
-private val CardShape = Radius.M
+private val CardShape get() = Radius.M
 
-/** Remote-friendly card: when focused, slightly lighter, with an accent border and a slight scale-up. */
+/** Remote-friendly card: when focused, slightly lighter, with an accent frame, a glow and a slight scale-up, less for a [wide] one. */
 @Composable
-internal fun TvCard(onClick: () -> Unit, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun TvCard(onClick: () -> Unit, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null, wide: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Card(
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier,
         shape = CardDefaults.shape(CardShape),
-        colors = CardDefaults.colors(containerColor = Palette.Surface, focusedContainerColor = Palette.SurfaceHi),
+        colors = CardDefaults.colors(containerColor = CardFill, focusedContainerColor = Palette.SurfaceHi),
         border = CardDefaults.border(
             border = Border(BorderStroke(0.dp, Color.Transparent), shape = CardShape),
-            focusedBorder = Border(BorderStroke(2.dp, Palette.Accent), shape = CardShape),
+            focusedBorder = Border(FocusRing, shape = CardShape),
         ),
-        scale = CardDefaults.scale(focusedScale = 1.02f),
+        scale = CardDefaults.scale(focusedScale = if (wide) WideFocusScale else CardFocusScale),
+        glow = CardDefaults.glow(focusedGlow = FocusGlow),
         content = content,
     )
 }
@@ -113,27 +105,29 @@ internal fun TvButton(
     icon: Icon? = null,
     sizedFor: List<String> = emptyList(),
     onLongClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
 ) {
     Button(
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = modifier,
+        enabled = enabled,
+        modifier = if (enabled) modifier else modifier.alpha(0.45f),
+        shape = ButtonDefaults.shape(Radius.Button),
         contentPadding = if (large) PaddingValues(horizontal = 22.dp, vertical = 12.dp) else PaddingValues(horizontal = 14.dp, vertical = 7.dp),
         colors = ButtonDefaults.colors(
-            containerColor = when {
-                primary -> Palette.AccentDim
-                selected -> Palette.Text
-                else -> Palette.Glass
-            },
+            containerColor = buttonFill(primary, selected),
             contentColor = if (selected && !primary) Palette.Bg else Palette.Text,
             focusedContainerColor = Palette.Accent,
-            focusedContentColor = Palette.Text,
+            focusedContentColor = Palette.OnAccent,
+            disabledContainerColor = buttonFill(primary),
+            disabledContentColor = Palette.Text,
         ),
-        border = ButtonDefaults.border(border = Border(BorderStroke(1.dp, if (primary || selected) Color.Transparent else Palette.Line))),
+        border = ButtonDefaults.border(border = buttonBorder(primary, selected)),
         scale = ButtonDefaults.scale(focusedScale = ButtonFocusScale),
+        glow = ButtonDefaults.glow(focusedGlow = FocusGlow),
     ) {
         if (icon != null) {
-            TvIcon(icon, Palette.Text, if (large) 17.dp else 14.dp)
+            TvIcon(icon, LocalContentColor.current, if (large) 17.dp else 14.dp)
             androidx.compose.foundation.layout.Spacer(Modifier.padding(start = if (large) 9.dp else 6.dp))
         }
         val size = if (large) Type.Body else Type.Caption
@@ -146,24 +140,25 @@ internal fun TvButton(
     }
 }
 
-/** Round button with just an icon, the size of a [TvButton]; [description] is read out by accessibility services. */
+/** Button with just an icon, the size of a [TvButton]; [description] is read out by accessibility services. */
 @Composable
 internal fun TvIconButton(icon: Icon, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Button(
         onClick = onClick,
         modifier = modifier.size(34.dp).semantics { contentDescription = description },
-        shape = ButtonDefaults.shape(CircleShape),
+        shape = ButtonDefaults.shape(Radius.Button),
         contentPadding = PaddingValues(0.dp),
         colors = ButtonDefaults.colors(
-            containerColor = Palette.Glass,
+            containerColor = buttonFill(),
             contentColor = Palette.Text,
             focusedContainerColor = Palette.Accent,
-            focusedContentColor = Palette.Text,
+            focusedContentColor = Palette.OnAccent,
         ),
-        border = ButtonDefaults.border(border = Border(BorderStroke(1.dp, Palette.Line), shape = CircleShape)),
+        border = ButtonDefaults.border(border = buttonBorder()),
         scale = ButtonDefaults.scale(focusedScale = ButtonFocusScale),
+        glow = ButtonDefaults.glow(focusedGlow = FocusGlow),
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TvIcon(icon, Palette.Text, 18.dp) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TvIcon(icon, LocalContentColor.current, 18.dp) }
     }
 }
 
@@ -189,8 +184,8 @@ internal fun seedColor(seeds: Int): Color = when {
 }
 
 @Composable
-internal fun SectionTitle(text: String) {
-    Text(text, fontSize = Type.Caption, fontWeight = FontWeight.SemiBold, color = Palette.Text)
+internal fun SectionTitle(text: String, color: Color = Palette.Text) {
+    Text(text, fontSize = Type.Caption, fontWeight = FontWeight.SemiBold, color = color)
 }
 
 /**
@@ -200,8 +195,8 @@ internal fun SectionTitle(text: String) {
 @Composable
 internal fun Logo(height: androidx.compose.ui.unit.Dp = 36.dp) {
     androidx.compose.foundation.Image(
-        androidx.compose.ui.res.painterResource(io.github.nindzyago.torrentodrive.R.drawable.logo_lockup),
-        contentDescription = androidx.compose.ui.res.stringResource(io.github.nindzyago.torrentodrive.R.string.app_name),
+        androidx.compose.ui.res.painterResource(R.drawable.logo_lockup),
+        contentDescription = androidx.compose.ui.res.stringResource(R.string.app_name),
         modifier = Modifier.height(height),
     )
 }

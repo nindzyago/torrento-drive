@@ -58,6 +58,15 @@
     <string name="watch_now">Смотреть сейчас</string>
     <string name="player_auto">Плеер откроется сам, когда наберётся буфер</string>
     <string name="no_seeds">Пока ни одного сида — у раздачи может не быть живых раздающих</string>
+    <string name="loading_searching">Ищу раздающих</string>
+    <string name="loading_searching_hint">Обычно это занимает несколько секунд</string>
+    <string name="loading_nobody">Пока никто не раздаёт</string>
+    <string name="loading_nobody_hint">Можно подождать, поиск продолжается, или взять другую раздачу</string>
+    <string name="loading_others">Другие раздачи</string>
+    <string name="loading_starts_s">Начнётся через %d с</string>
+    <string name="loading_starts_min">Начнётся через %d мин</string>
+    <string name="loading_done_of">Загружено %1$s из %2$s. Видео включится само</string>
+    <string name="loading_connected">подключено</string>
     <string name="just_now">только что</string>
     <string name="minutes_ago">%d мин назад</string>
     <string name="hours_ago">%d ч назад</string>
@@ -301,4 +310,15 @@
     <string name="wish_refused">Не получилось отправить</string>
     <string name="wish_refused_why">Сервер не принял этот текст. Попробуй сказать иначе.</string>
     <string name="wish_close">Готово</string>
+    <string name="settings_look">Оформление</string>
+    <string name="look_theme">Тема</string>
+    <string name="look_classic">Классика</string>
+    <string name="look_classic_about">Круглые кнопки и обычный системный шрифт, как было с самого начала</string>
+    <string name="look_techno">Техно</string>
+    <string name="look_techno_about">Угловатые заголовки, мягкие углы и свечение вокруг выбранного</string>
+    <string name="look_omarchy">Omarchy</string>
+    <string name="look_omarchy_about">Окна с тонкими рамками и моноширинный шрифт, как в Omarchy Linux</string>
+    <string name="look_font">Шрифт</string>
+    <string name="look_font_auto">Как в теме (%1$s)</string>
+    <string name="loading_window">загрузка</string>
 </resources>

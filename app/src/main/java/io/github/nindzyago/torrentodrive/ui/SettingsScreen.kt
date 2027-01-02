@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -74,7 +75,15 @@ import io.github.nindzyago.torrentodrive.trackers.TrackerSwitches
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class Section { Connection, Trackers, Home, Language, Log, About }
+private enum class Section(val title: Int) {
+    Connection(R.string.settings_connection),
+    Trackers(R.string.trackers),
+    Home(R.string.settings_home),
+    Look(R.string.settings_look),
+    Language(R.string.settings_language),
+    Log(R.string.settings_log),
+    About(R.string.settings_about),
+}
 
 /** Settings: sections on the left (focusing one opens it), the section itself on the right. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -96,27 +105,28 @@ internal fun SettingsScreen(
     val language = remember { AppLanguage.current(context) }
 
     Column(Modifier.fillMaxSize()) {
-        Text(stringResource(R.string.settings), fontSize = Type.Headline, fontWeight = FontWeight.Bold, color = Palette.Text)
+        Heading(stringResource(R.string.settings), Type.Headline)
         Spacer(Modifier.height(24.dp))
         Row(Modifier.fillMaxSize()) {
             // coming back from the right side lands on the open section, not on whichever item is nearest
             Column(
-                Modifier.width(210.dp).focusProperties { enter = { focus.getValue(section) } }.focusGroup(),
+                Modifier.width(210.dp).fillMaxHeight().window().focusProperties { enter = { focus.getValue(section) } }.focusGroup(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 @Composable
-                fun item(s: Section, icon: Icon?, emoji: String?, title: String, dot: Color? = null) =
-                    NavItem(icon, emoji, title, section == s, Modifier.focusRequester(focus.getValue(s)), dot) { section = s }
-                item(Section.Connection, Icon.Globe, null, stringResource(R.string.settings_connection))
-                item(Section.Trackers, Icon.Search, null, stringResource(R.string.trackers))
-                item(Section.Home, Icon.Grid, null, stringResource(R.string.settings_home))
-                item(Section.Language, null, language.flag, stringResource(R.string.settings_language))
-                item(Section.Log, Icon.Play, null, stringResource(R.string.settings_log))
-                item(Section.About, Icon.Info, null, stringResource(R.string.settings_about))
+                fun item(s: Section, icon: Icon?, emoji: String?, dot: Color? = null) =
+                    NavItem(icon, emoji, stringResource(s.title), section == s, Modifier.focusRequester(focus.getValue(s)), dot) { section = s }
+                item(Section.Connection, Icon.Globe, null)
+                item(Section.Trackers, Icon.Search, null)
+                item(Section.Home, Icon.Grid, null)
+                item(Section.Look, Icon.Contrast, null)
+                item(Section.Language, null, language.flag)
+                item(Section.Log, Icon.Play, null)
+                item(Section.About, Icon.Info, null)
             }
             Spacer(Modifier.width(36.dp))
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+                Modifier.weight(1f).fillMaxHeight().window().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (section) {
@@ -126,6 +136,7 @@ internal fun SettingsScreen(
                         CatalogSection(trackers.filter(switches::isOn), sectionSwitches, catalogSwitches)
                         ShelfSections(trackers.filter(switches::isOn), sectionSwitches)
                     }
+                    Section.Look -> LookSection()
                     Section.Language -> LanguageSection()
                     Section.Log -> LogSection()
                     Section.About -> AboutSection(update, onUpdate, onCheckUpdates)
@@ -159,7 +170,7 @@ private fun NavItem(
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, if (selected) Palette.Line else Color.Transparent), shape = shape),
-            focusedBorder = Border(BorderStroke(2.dp, Palette.Accent), shape = shape),
+            focusedBorder = Border(FocusRing, shape = shape),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
     ) {
@@ -180,26 +191,21 @@ private fun NavItem(
 
 @Composable
 private fun SectionHeader(title: String, subtitle: String? = null) {
-    Text(title, fontSize = Type.Title, fontWeight = FontWeight.Bold, color = Palette.Text)
+    Heading(title, Type.Title)
     if (subtitle != null) Text(subtitle, fontSize = Type.Caption, color = Palette.Muted, lineHeight = Type.CaptionLine, modifier = Modifier.width(560.dp))
     Spacer(Modifier.height(4.dp))
 }
 
 /** A choice among several: a card with a round mark, a title (with an optional badge) and a description. */
 @Composable
-private fun RadioCard(title: String, description: String?, selected: Boolean, badge: String? = null, onClick: () -> Unit) {
-    TvCard(onClick, Modifier.fillMaxWidth()) {
+private fun RadioCard(title: String, description: String?, selected: Boolean, badge: String? = null, font: FontFamily? = null, onClick: () -> Unit) {
+    TvCard(onClick, Modifier.fillMaxWidth(), wide = true) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
-            Box(
-                Modifier.padding(top = 2.dp).size(18.dp).border(2.dp, if (selected) Palette.Accent else Palette.Muted, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (selected) Box(Modifier.size(8.dp).background(Palette.Accent, CircleShape))
-            }
+            RadioMark(selected, if (Style.windows) Modifier else Modifier.padding(top = 2.dp))
             Spacer(Modifier.width(16.dp))
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, fontSize = Type.Body, fontWeight = FontWeight.SemiBold, color = Palette.Text)
+                    Text(title, fontSize = Type.Body, fontFamily = font, fontWeight = FontWeight.SemiBold, color = Palette.Text)
                     if (badge != null) {
                         Spacer(Modifier.width(8.dp))
                         Tag(badge, if (selected) Palette.AccentSoft else Palette.Muted)
@@ -275,7 +281,7 @@ private fun DiagnosticsDialog(onClose: () -> Unit) {
         Column(Modifier.fillMaxSize().background(Palette.Bg).padding(horizontal = 40.dp, vertical = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.diagnostics_title), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Palette.Text)
+                    Heading(stringResource(R.string.diagnostics_title), Type.Title)
                     Text(header, fontSize = 11.sp, color = Palette.Muted)
                 }
                 TvButton(stringResource(R.string.diagnostics_close), onClose, Modifier.focusRequester(close))
@@ -442,19 +448,29 @@ private fun ShelfSections(trackers: List<TrackerProvider>, switches: SectionSwit
 /** On/off switch that takes focus like a button. */
 @Composable
 private fun Switch(on: Boolean, onToggle: () -> Unit) {
+    val shape = if (Style.windows) Radius.Button else CircleShape
     Surface(
         onClick = onToggle,
-        shape = ClickableSurfaceDefaults.shape(CircleShape),
+        shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Palette.SurfaceHi),
-        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Palette.Accent), shape = CircleShape)),
+        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Palette.Accent), shape = shape)),
     ) {
-        Box(
-            Modifier.padding(4.dp).size(38.dp, 22.dp).background(if (on) Palette.Accent else Palette.SurfaceHi, CircleShape).padding(4.dp),
-            contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
-        ) {
-            Box(Modifier.size(16.dp).background(Color.White, CircleShape))
-        }
+        SwitchMark(on, Modifier.padding(4.dp))
     }
+}
+
+/** The theme and the typeface; what is picked is seen at once. */
+@Composable
+private fun LookSection() {
+    val context = LocalContext.current
+    SectionHeader(stringResource(R.string.look_theme))
+    Look.entries.forEach { l ->
+        RadioCard(stringResource(l.title), stringResource(l.about), Style.look == l, font = l.face.headingFamily) { Style.choose(context, l) }
+    }
+    Spacer(Modifier.height(8.dp))
+    SectionHeader(stringResource(R.string.look_font))
+    RadioCard(stringResource(R.string.look_font_auto, Style.look.face.title), null, Style.chosenFace == null) { Style.choose(context, null as Face?) }
+    Face.entries.forEach { f -> RadioCard(f.title, null, Style.chosenFace == f, font = f.headingFamily) { Style.choose(context, f) } }
 }
 
 @Composable
@@ -491,7 +507,7 @@ private fun LogSection() {
     val time = remember { java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.US) }
     SectionHeader(stringResource(R.string.settings_log), stringResource(if (entries.isEmpty()) R.string.log_empty else R.string.log_hint))
     entries.forEach { e ->
-        TvCard({ open = if (open == e) null else e }, Modifier.fillMaxWidth()) {
+        TvCard({ open = if (open == e) null else e }, Modifier.fillMaxWidth(), wide = true) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val (label, color) = when (e.kind) {

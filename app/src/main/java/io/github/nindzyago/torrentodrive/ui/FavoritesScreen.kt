@@ -26,7 +26,6 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -102,7 +101,7 @@ internal fun FavoritesScreen(
 
     Column(Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.favorites), fontSize = Type.Headline, fontWeight = FontWeight.Bold, color = Palette.Text)
+            Heading(stringResource(R.string.favorites), Type.Headline)
             Spacer(Modifier.width(20.dp))
             if (data.films.isNotEmpty() || data.lists.isNotEmpty()) {
                 Row(
@@ -139,7 +138,7 @@ internal fun FavoritesScreen(
         }
         LazyVerticalGrid(
             GridCells.Fixed(6),
-            Modifier.bleed(0.dp, ScreenInset).focusProperties { exit = { if (it == FocusDirection.Up) selectedChip else FocusRequester.Default } }.focusGroup(),
+            (if (Style.windows) Modifier.fillMaxSize().window(out = 8.dp) else Modifier.bleed(0.dp, ScreenInset)).focusProperties { exit = { if (it == FocusDirection.Up) selectedChip else FocusRequester.Default } }.focusGroup(),
             state = grid,
             contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 6.dp, bottom = ScreenInset),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -247,7 +246,7 @@ private fun Menu(title: String, subtitle: String?, onClose: () -> Unit, content:
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(title, fontSize = Type.Title, fontWeight = FontWeight.Bold, color = Palette.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Heading(title, Type.Title, maxLines = 2)
             if (subtitle != null) Text(subtitle, fontSize = Type.Caption, color = Palette.Muted)
             Column(Modifier.verticalScroll(rememberScrollState()).padding(4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content(first) }
         }
@@ -256,7 +255,7 @@ private fun Menu(title: String, subtitle: String?, onClose: () -> Unit, content:
 
 @Composable
 private fun MenuItem(text: String, icon: Icon?, modifier: Modifier = Modifier, hint: String? = null, onClick: () -> Unit) {
-    TvCard(onClick, modifier.fillMaxWidth()) {
+    TvCard(onClick, modifier.fillMaxWidth(), wide = true) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(18.dp)) { if (icon != null) TvIcon(icon, if (icon == Icon.Check) Palette.Accent else Palette.Text, 18.dp) }
             Spacer(Modifier.width(12.dp))
@@ -277,14 +276,14 @@ private fun ListName(title: String, initial: String, ready: List<String>, onClos
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
         LaunchedEffect(Unit) { if (ready.isNotEmpty()) first.focusSoon() }
         Column(Modifier.fillMaxSize().background(Palette.Bg).padding(horizontal = ScreenGutter, vertical = ScreenInset), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(title, fontSize = Type.Headline, fontWeight = FontWeight.Bold, color = Palette.Text)
+            Heading(title, Type.Headline)
             if (ready.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(ButtonGap), modifier = Modifier.padding(horizontal = 6.dp)) {
                     ready.forEachIndexed { i, r -> TvButton(r, { onDone(r) }, if (i == 0) Modifier.focusRequester(first) else Modifier) }
                 }
             }
             Box(
-                Modifier.width(720.dp).background(Palette.Glass, RoundedCornerShape(50)).border(1.dp, Palette.Line, RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.width(720.dp).background(Palette.Glass, Radius.Button).border(1.dp, Palette.Line, Radius.Button).padding(horizontal = 16.dp, vertical = 12.dp),
             ) {
                 Text(
                     name.ifEmpty { stringResource(if (ready.isEmpty()) R.string.list_name else R.string.list_name_own) },
@@ -320,7 +319,7 @@ internal fun FavoriteMark(modifier: Modifier = Modifier) {
 @Composable
 internal fun Notice(text: String, added: Boolean, modifier: Modifier = Modifier) {
     Row(
-        modifier.padding(bottom = 24.dp).background(Palette.SurfaceHi, RoundedCornerShape(50)).border(1.dp, Palette.Line, RoundedCornerShape(50)).padding(horizontal = 20.dp, vertical = 12.dp),
+        modifier.padding(bottom = 24.dp).background(Palette.SurfaceHi, Radius.Note).border(1.dp, Palette.Line, Radius.Note).padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TvIcon(if (added) Icon.Heart else Icon.HeartOutline, Palette.Accent, 18.dp)

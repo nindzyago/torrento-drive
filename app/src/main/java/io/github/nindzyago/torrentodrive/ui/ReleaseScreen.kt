@@ -1,5 +1,6 @@
 package io.github.nindzyago.torrentodrive.ui
 
+import androidx.compose.foundation.layout.fillMaxHeight
 import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
@@ -106,7 +107,7 @@ internal fun ReleaseScreen(
 
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
         // left: poster and the torrent's own numbers
-        Column(Modifier.width(210.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.width(210.dp).fillMaxHeight().window(r.item.tracker), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PosterImage(r.poster, title, 90.sp, Modifier.fillMaxWidth().height(290.dp).clip(Radius.M))
             Spacer(Modifier.height(4.dp))
             val seeds = maxOf(r.item.seeds, r.stats?.seeders ?: 0)
@@ -132,10 +133,10 @@ internal fun ReleaseScreen(
         }
 
         // right: what the film is, the button, the episodes
-        LazyColumn(Modifier.weight(1f), state = list, verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp, horizontal = 4.dp)) {
+        LazyColumn(Modifier.weight(1f).fillMaxHeight().window(title), state = list, verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp, horizontal = 4.dp)) {
             item(key = "head") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(title, fontSize = Type.Headline, fontWeight = FontWeight.Bold, color = Palette.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Heading(title, Type.Headline, maxLines = 2)
                     val original = listOfNotNull(d?.facts?.get(Fact.Original)?.takeIf { it != title }).joinToString()
                     if (original.isNotEmpty()) Text(original, fontSize = Type.Caption, color = Palette.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val line = listOfNotNull(d?.facts?.get(Fact.Year), d?.facts?.get(Fact.Country)?.substringBefore(" / "), d?.facts?.get(Fact.Genre)?.lowercase(), d?.facts?.get(Fact.Duration)).joinToString(" · ")
@@ -175,7 +176,7 @@ internal fun ReleaseScreen(
                     val p = progressOf(file)
                     val seen = p?.finished == true || (lastIdx >= 0 && i < lastIdx)
                     val isLast = i == lastIdx
-                    TvCard(onClick = { onPlay(file) }, modifier = Modifier.fillMaxWidth()) {
+                    TvCard(onClick = { onPlay(file) }, modifier = Modifier.fillMaxWidth(), wide = true) {
                         if (p != null && p.resumable) ProgressLine(p)
                         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("%02d".format(i + 1), fontSize = Type.Caption, color = if (isLast) Palette.Accent else Palette.Muted, modifier = Modifier.width(24.dp))

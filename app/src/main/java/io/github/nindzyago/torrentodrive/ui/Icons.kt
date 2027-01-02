@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Simple 24×24 stroke icons as in the mockups, drawn by hand without an icon library. */
-enum class Icon { Heart, HeartOutline, Grid, Mic, Search, Play, Pause, Prev, Next, Plus, Lock, ChevronUp, ChevronDown, Download, Gear, Globe, Info, Check, Bulb }
+enum class Icon { Heart, HeartOutline, Grid, Mic, Search, Play, Pause, Prev, Next, Plus, Lock, ChevronUp, ChevronDown, Download, Gear, Globe, Info, Check, Bulb, Contrast }
 
 @Composable
 fun TvIcon(icon: Icon, color: Color, size: Dp = 20.dp, modifier: Modifier = Modifier) {
@@ -103,6 +103,11 @@ fun TvIcon(icon: Icon, color: Color, size: Dp = 20.dp, modifier: Modifier = Modi
                 teeth.close()
                 drawPath(teeth, color, style = Stroke(width = 1.8f * u, join = StrokeJoin.Round))
                 drawCircle(color, 3f * u, p(12f, 12f), style = Stroke(width = 1.8f * u))
+            }
+            // half of it dark: how things look
+            Icon.Contrast -> {
+                drawCircle(color, 9f * u, p(12f, 12f), style = Stroke(width = 2f * u))
+                drawArc(color, -90f, 180f, true, p(5f, 5f), Size(14f * u, 14f * u))
             }
             Icon.Globe -> {
                 drawCircle(color, 9f * u, p(12f, 12f), style = stroke)

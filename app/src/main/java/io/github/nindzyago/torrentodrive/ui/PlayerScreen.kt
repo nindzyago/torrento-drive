@@ -80,6 +80,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
 import io.github.nindzyago.torrentodrive.BuildConfig
 import io.github.nindzyago.torrentodrive.playback.LogEntry
@@ -543,7 +544,7 @@ private fun Overlay(
                     Tag(stringResource(R.string.player_episode_of, index + 1, count), Palette.AccentSoft)
                     Spacer(Modifier.width(12.dp))
                 }
-                Text(file.name, fontSize = Type.Title, fontWeight = FontWeight.Bold, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Heading(file.name, Type.Title)
             }
         }
 
@@ -607,7 +608,8 @@ private fun SeekBar(position: Long, duration: Long, buffered: Long, onSeek: (Lon
                 }
                 .focusable()
                 .background(Palette.Glass, Radius.S)
-                .then(if (focused) Modifier.border(1.dp, Palette.Accent, Radius.S) else Modifier),
+                .then(if (focused) Modifier.border(1.dp, Palette.Accent, Radius.S) else Modifier)
+                .cells(),
         ) {
             val total = duration.coerceAtLeast(1L).toFloat()
             Box(Modifier.fillMaxWidth((buffered / total).coerceIn(0f, 1f)).height(if (focused) 8.dp else 5.dp).background(Color(0x33FFFFFF), Radius.S))
@@ -810,18 +812,18 @@ private fun TrackRow(label: String, selected: Boolean, onClick: () -> Unit, modi
     Button(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().padding(vertical = 2.dp),
-        shape = ButtonDefaults.shape(Radius.M),
+        shape = ButtonDefaults.shape(Radius.Row),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
         colors = ButtonDefaults.colors(
             containerColor = Color.Transparent,
             contentColor = if (selected) Palette.Text else Palette.Muted,
             focusedContainerColor = Palette.Accent,
-            focusedContentColor = Palette.Text,
+            focusedContentColor = Palette.OnAccent,
         ),
         border = ButtonDefaults.border(border = Border(BorderStroke(0.dp, Color.Transparent))),
         scale = ButtonDefaults.scale(focusedScale = 1f),
     ) {
-        Box(Modifier.width(28.dp)) { if (selected) TvIcon(Icon.Check, Palette.Text, 18.dp) }
+        Box(Modifier.width(28.dp)) { if (selected) TvIcon(Icon.Check, LocalContentColor.current, 18.dp) }
         Text(label, fontSize = Type.Body, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     }
 }

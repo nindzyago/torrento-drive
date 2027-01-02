@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -130,11 +129,11 @@ fun SearchField(
                 true
             }
             .focusable()
-            .background(Palette.Glass, RoundedCornerShape(50))
+            .background(Palette.Glass, Radius.Button)
             .border(
                 if (focused || editing) 2.dp else 1.dp,
                 if (focused || editing) Accent else Palette.Line,
-                RoundedCornerShape(50),
+                Radius.Button,
             )
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
@@ -306,14 +305,14 @@ private fun KeyCap(key: KbKey, layout: KeyboardLayout, confirm: String?, highlig
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (search && confirm == null) {
-                TvIcon(Icon.Search, Palette.Text, 15.dp)
+                TvIcon(Icon.Search, if (highlighted) Palette.OnAccent else Palette.Text, 15.dp)
                 Spacer(Modifier.width(6.dp))
             }
             Text(
                 label,
                 fontSize = if (key.action is KeyAction.Char) Type.Body else Type.Caption,
                 fontWeight = if (search || highlighted) FontWeight.SemiBold else FontWeight.Medium,
-                color = Palette.Text,
+                color = if (highlighted) Palette.OnAccent else Palette.Text,
                 maxLines = 1,
             )
         }

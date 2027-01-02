@@ -1,5 +1,8 @@
 package io.github.nindzyago.torrentodrive.ui
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -45,7 +48,6 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MonotonicFrameClock
@@ -135,7 +137,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** A tracker didn't answer a search in time. */
 private class TrackerSilent(message: String) : Exception(message)
 
-private sealed interface Screen {
+internal sealed interface Screen {
     data object Home : Screen
     data object Settings : Screen
     data object Favorites : Screen
@@ -446,7 +448,7 @@ fun App(
         }
     }
 
-    MaterialTheme(colorScheme = darkColorScheme(primary = Palette.Accent, background = Palette.Bg, surface = Palette.Surface)) {
+    MaterialTheme(colorScheme = darkColorScheme(primary = Palette.Accent, background = Palette.Bg, surface = Palette.Surface), typography = AppTypography) {
         Box(Modifier.fillMaxSize()) {
             // the RuTracker WebView lives beneath the UI and comes to the front only for sign-in and Cloudflare checks
             AndroidView(
@@ -572,7 +574,13 @@ fun App(
                         favorite = favorites.data[s.item] != null,
                         onFavorite = { toggleFavorite(s.item, s.poster) },
                     )
-                    is Screen.Loading -> LoadingScreen(s, onPlayNow = { startPlayback(s.from, s.file) })
+                    is Screen.Loading -> LoadingScreen(
+                        s,
+                        onPlayNow = { startPlayback(s.from, s.file) },
+                        onCancel = { screen = s.from },
+                        // opened from a shelf or the history there are no results to go back to: look for others
+                        onOthers = { s.from.from?.let { screen = it } ?: search(shortTitle(s.from.item.title)) },
+                    )
                     is Screen.Player -> Unit
                 }
               }
@@ -723,34 +731,37 @@ private fun HomeScreen(
         Box(Modifier.fillMaxSize().padding(start = ScreenGutter, end = ScreenGutter, bottom = ScreenInset)) {
             Column(Modifier.fillMaxSize()) {
                 TrackerStatus(signedIn, unreachable, Modifier.align(Alignment.End).height(48.dp))
-                Text(stringResource(R.string.home_title), fontSize = Type.Hero, fontWeight = FontWeight.Bold, color = Palette.Text, letterSpacing = (-0.5).sp)
-                Spacer(Modifier.height(20.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TvButton(
-                        stringResource(R.string.speak), onVoice,
-                        Modifier.focusRequester(voiceFocus).onFocusChanged { voiceFocused = it.isFocused },
-                        primary = true, large = true, icon = Icon.Mic,
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    SearchField(
-                        typed, stringResource(R.string.search_hint),
-                        editing = keyboardOpen,
-                        onOpen = { openKeyboard(onSearchKey = typed.isNotBlank()) },
-                        modifier = Modifier
-                            .width(345.dp)
-                            .focusRequester(fieldFocus)
-                            .onFocusChanged {
-                                fieldFocused = it.hasFocus
-                                if (it.hasFocus) keyboardOpen = false
-                            }
-                            // Right goes up to the header buttons, not to a search suggestion that happens to stick out below
-                            .focusProperties { right = if (update != null) updateFocus else settingsFocus },
-                    )
-                }
-                if (!keyboardOpen && (fieldFocused || suggestionsFocused)) {
-                    Column(Modifier.onFocusChanged { suggestionsFocused = it.hasFocus }) {
-                        RecentQueries(stringResource(R.string.recent_typed), Icon.Search, searches.typed) { pick(it, spoken = false) }
-                        RecentQueries(stringResource(R.string.recent_spoken), Icon.Mic, searches.voice) { pick(it, spoken = true) }
+                if (Style.windows) Spacer(Modifier.height(16.dp))
+                Column(Modifier.fillMaxWidth().window(stringResource(R.string.tab_search), 16.dp)) {
+                    if (Style.windows) Prompt(stringResource(R.string.home_title)) else Heading(stringResource(R.string.home_title), Type.Hero)
+                    Spacer(Modifier.height(20.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TvButton(
+                            stringResource(R.string.speak), onVoice,
+                            Modifier.focusRequester(voiceFocus).onFocusChanged { voiceFocused = it.isFocused },
+                            primary = true, large = true, icon = Icon.Mic,
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        SearchField(
+                            typed, stringResource(R.string.search_hint),
+                            editing = keyboardOpen,
+                            onOpen = { openKeyboard(onSearchKey = typed.isNotBlank()) },
+                            modifier = Modifier
+                                .width(345.dp)
+                                .focusRequester(fieldFocus)
+                                .onFocusChanged {
+                                    fieldFocused = it.hasFocus
+                                    if (it.hasFocus) keyboardOpen = false
+                                }
+                                // Right goes up to the header buttons, not to a search suggestion that happens to stick out below
+                                .focusProperties { right = if (update != null) updateFocus else settingsFocus },
+                        )
+                    }
+                    if (!keyboardOpen && (fieldFocused || suggestionsFocused)) {
+                        Column(Modifier.onFocusChanged { suggestionsFocused = it.hasFocus }) {
+                            RecentQueries(stringResource(R.string.recent_typed), Icon.Search, searches.typed) { pick(it, spoken = false) }
+                            RecentQueries(stringResource(R.string.recent_spoken), Icon.Mic, searches.voice) { pick(it, spoken = true) }
+                        }
                     }
                 }
                 Spacer(Modifier.weight(1f))
@@ -782,7 +793,15 @@ private fun HomeScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().drawBehind {
+                // a theme with windows has a bar along the upper edge of the screen
+                val side = ScreenGutter.toPx()
+                val top = ScreenInset.toPx()
+                if (Style.windows) drawRect(Palette.Bg, Offset(-side, -top), Size(size.width + 2 * side, size.height + top + 8.dp.toPx()))
+            },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Logo(36.dp)
             Box(Modifier.weight(1f).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                 if (kinds.isNotEmpty()) ScreenTabs(listOf(stringResource(R.string.tab_search)) + kinds.map { stringResource(it.title) }, { page }, tabFocus) { page = it }
@@ -905,6 +924,16 @@ private fun RecentQueries(label: String, icon: Icon, queries: List<String>, onPi
     }
 }
 
+/** The question of the home screen as a line to type on. */
+@Composable
+private fun Prompt(text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Heading("❯ ", Type.Hero, color = Palette.Accent)
+        Heading(text, Type.Hero)
+        Box(Modifier.padding(start = 6.dp).size(18.dp, 38.dp).background(Palette.Accent))
+    }
+}
+
 @Composable
 private fun HistoryCard(e: WatchEntry, progress: Progress?, modifier: Modifier = Modifier, onClick: () -> Unit) {
     TvCard(onClick, modifier.width(202.dp)) {
@@ -949,7 +978,7 @@ private fun ResultsScreen(s: Screen.Results, onOpen: (TorrentItem) -> Unit, isFa
 
     Column(Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(s.query.label, fontSize = Type.Headline, fontWeight = FontWeight.Bold, color = Palette.Text)
+            Heading(s.query.label, Type.Headline)
             Spacer(Modifier.width(12.dp))
             Text(
                 when {
@@ -986,7 +1015,7 @@ private fun ResultsScreen(s: Screen.Results, onOpen: (TorrentItem) -> Unit, isFa
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (Style.windows) 22.dp else 12.dp))
         val firstFocus = remember { FocusRequester() }
         LaunchedEffect(s.items) { if (items.isNotEmpty()) runCatching { firstFocus.requestFocus() } }
         if (s.items == null) {
@@ -996,7 +1025,9 @@ private fun ResultsScreen(s: Screen.Results, onOpen: (TorrentItem) -> Unit, isFa
         LazyColumn(
             Modifier
                 .focusProperties { exit = { if (it == FocusDirection.Up && hasChips) selectedChip else FocusRequester.Default } }
-                .focusGroup(),
+                .focusGroup()
+                .fillMaxSize()
+                .window(out = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(vertical = 6.dp, horizontal = 4.dp),
         ) {
@@ -1023,6 +1054,7 @@ private fun SearchingPlaceholders() {
                 modifier = (if (i == 0) Modifier.focusRequester(first) else Modifier)
                     .fillMaxWidth()
                     .semantics { contentDescription = description },
+                wide = true,
             ) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -1049,7 +1081,7 @@ private fun PlaceholderBar(modifier: Modifier) {
 
 @Composable
 private fun ResultCard(item: TorrentItem, favorite: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
-    TvCard(onClick, modifier.fillMaxWidth(), onLongClick) {
+    TvCard(onClick, modifier.fillMaxWidth(), onLongClick, wide = true) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(item.title, fontSize = Type.Caption, fontWeight = FontWeight.SemiBold, color = Palette.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -1066,66 +1098,10 @@ private fun ResultCard(item: TorrentItem, favorite: Boolean, onClick: () -> Unit
                 Spacer(Modifier.width(20.dp))
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("${item.seeds}", fontSize = Type.Title, fontWeight = FontWeight.ExtraBold, color = seedColor(item.seeds))
+                Heading("${item.seeds}", Type.Title, color = seedColor(item.seeds))
                 Text(pluralStringResource(R.plurals.seeds_label, item.seeds), fontSize = Type.Caption, color = Palette.Muted)
             }
         }
-    }
-}
-
-@Composable
-private fun LoadingScreen(s: Screen.Loading, onPlayNow: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-        Text(shortTitle(s.from.item.title), fontSize = Type.Caption, color = Palette.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(8.dp))
-        Text(s.file.name, fontSize = Type.Display, fontWeight = FontWeight.ExtraBold, color = Palette.Text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(700.dp))
-        Spacer(Modifier.height(28.dp))
-        val st = s.stats
-        val progress = if (st != null && st.preloadSize > 0) (st.preloaded.toFloat() / st.preloadSize).coerceIn(0f, 1f) else 0f
-        Row(Modifier.width(570.dp)) {
-            Text(stringResource(R.string.preparing), fontSize = Type.Caption, color = Palette.Text)
-            Spacer(Modifier.weight(1f))
-            Text(
-                if (st != null && st.preloadSize > 0) stringResource(R.string.buffer_of, formatSize(st.preloaded), formatSize(st.preloadSize)) else stringResource(R.string.connecting),
-                fontSize = Type.Caption,
-                color = Palette.Muted,
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        Box(Modifier.width(570.dp).height(6.dp).background(Palette.Glass, Radius.S)) {
-            Box(Modifier.fillMaxWidth(progress).height(6.dp).background(Palette.Accent, Radius.S))
-        }
-        Spacer(Modifier.height(20.dp))
-        st?.let { StatsBlock(it) }
-        Spacer(Modifier.height(24.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TvButton(stringResource(R.string.watch_now), onPlayNow, Modifier.focusRequester(focus), primary = true, large = true, icon = Icon.Play)
-            Spacer(Modifier.width(12.dp))
-            Text(stringResource(R.string.player_auto), fontSize = Type.Caption, color = Palette.Muted)
-        }
-    }
-}
-
-@Composable
-private fun StatsBlock(st: TorrentStats) {
-    Row(horizontalArrangement = Arrangement.spacedBy(44.dp)) {
-        Stat("${st.seeders}", pluralStringResource(R.plurals.seeds_label, st.seeders), seedColor(st.seeders))
-        Stat("${st.activePeers} / ${st.totalPeers}", stringResource(R.string.peers_label))
-        Stat(formatSpeed(st.speedBytes), stringResource(R.string.speed_label))
-    }
-    if (st.seeders == 0) {
-        Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.no_seeds), fontSize = Type.Caption, color = Palette.Accent)
-    }
-}
-
-@Composable
-private fun Stat(value: String, label: String, color: Color = Palette.Text) {
-    Column {
-        Text(value, fontSize = Type.Headline, fontWeight = FontWeight.ExtraBold, color = color)
-        Text(label, fontSize = Type.Caption, color = Palette.Muted)
     }
 }
 
