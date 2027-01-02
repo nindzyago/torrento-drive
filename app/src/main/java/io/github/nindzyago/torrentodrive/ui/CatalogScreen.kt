@@ -16,9 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -64,8 +64,32 @@ import io.github.nindzyago.torrentodrive.trackers.Browse
 import io.github.nindzyago.torrentodrive.trackers.TorrentItem
 import kotlinx.coroutines.launch
 
-/** Where to put focus when coming back to the catalogue from a release opened there. */
-internal data class CatalogReturn(val kind: CatalogKind, val browse: Browse, val itemKey: String)
+/** How far a list is scrolled: its first visible item and how much of that item is already past the edge. */
+internal data class ScrollSpot(val index: Int = 0, val offset: Int = 0)
+
+/**
+ * Where to put focus when coming back to the catalogue from a release opened there, and how everything was scrolled then:
+ * a card put anywhere else would slide to its place before the user's eyes as soon as it gets the focus.
+ */
+internal data class CatalogReturn(
+    val kind: CatalogKind,
+    val browse: Browse,
+    val itemKey: String,
+    /** The card's place in its row when it was opened. */
+    val itemIndex: Int,
+    val page: ScrollSpot,
+    val rows: Map<Browse, ScrollSpot>,
+) {
+    /** How to scroll the row of [browse], now made of [keys]. If the opened card has moved in its row, the row moves along with it. */
+    fun rowSpot(browse: Browse, keys: List<String>): ScrollSpot {
+        val spot = rows[browse] ?: ScrollSpot()
+        if (browse != this.browse) return spot
+        val now = keys.indexOf(itemKey)
+        if (now < 0) return spot
+        val index = spot.index + now - itemIndex
+        return if (index < 0) ScrollSpot() else spot.copy(index = index)
+    }
+}
 
 /** What the catalogue's screens show. */
 internal class CatalogView(
@@ -143,9 +167,11 @@ internal fun CatalogPage(
     val rows by remember(view, kind, genre) {
         derivedStateOf { listOf(Browse.Popular, Browse.New).map { it to view.row(kind, it, genre) }.filter { it.second.isNotEmpty() } }
     }
-    val restoreRow = remember { rows.indexOfFirst { it.first == restore?.browse } }
-    // the title with the notes is the list's first item
-    val column = rememberLazyListState(initialFirstVisibleItemIndex = if (restoreRow > 0) restoreRow + 1 else 0)
+    val column = remember { listState(restore?.page) }
+    // another genre's rows start from their beginning
+    val rowStates = remember(genre) {
+        Browse.entries.associateWith { b -> listState(restore?.rowSpot(b, rows.firstOrNull { it.first == b }?.second.orEmpty().map(::itemKey))) }
+    }
     val scope = rememberCoroutineScope()
     LazyColumn(state = column, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp)) {
         item(key = "title") {
@@ -176,11 +202,17 @@ internal fun CatalogPage(
                     fontSize = Type.Caption, fontWeight = FontWeight.SemiBold, color = Palette.Muted,
                     modifier = Modifier.padding(horizontal = ScreenGutter),
                 )
-                PosterRow(items, view, i == 0, restore?.takeIf { it.browse == browse }?.itemKey, onRestored) { onOpen(it, CatalogReturn(kind, browse, itemKey(it))) }
+                PosterRow(items, view, rowStates.getValue(browse), i == 0, restore?.takeIf { it.browse == browse }?.itemKey, onRestored) { n, item ->
+                    onOpen(item, CatalogReturn(kind, browse, itemKey(item), n, column.spot(), rowStates.mapValues { it.value.spot() }))
+                }
             }
         }
     }
 }
+
+private fun listState(spot: ScrollSpot?) = LazyListState(spot?.index ?: 0, spot?.offset ?: 0)
+
+private fun LazyListState.spot() = ScrollSpot(firstVisibleItemIndex, firstVisibleItemScrollOffset)
 
 /** "All" and the genres; focus comes to the chosen one. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -199,8 +231,15 @@ private fun GenreChips(genres: List<Genre>, picked: Genre?, onPick: (Genre?) -> 
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
-private fun PosterRow(items: List<TorrentItem>, view: CatalogView, firstRow: Boolean, restoreKey: String?, onRestored: () -> Unit, onOpen: (TorrentItem) -> Unit) {
-    val row = rememberLazyListState(initialFirstVisibleItemIndex = remember { items.indexOfFirst { itemKey(it) == restoreKey }.coerceAtLeast(0) })
+private fun PosterRow(
+    items: List<TorrentItem>,
+    view: CatalogView,
+    row: LazyListState,
+    firstRow: Boolean,
+    restoreKey: String?,
+    onRestored: () -> Unit,
+    onOpen: (Int, TorrentItem) -> Unit,
+) {
     val first = remember { FocusRequester() }
     LazyRow(
         state = row,
@@ -220,7 +259,7 @@ private fun PosterRow(items: List<TorrentItem>, view: CatalogView, firstRow: Boo
             PosterCard(
                 item, poster, Modifier.focusRequester(focus).then(if (n == 0) Modifier.focusRequester(first) else Modifier),
                 favorite = favorite, onAsk = { view.askPoster(item) }, onLongClick = { view.onFavorite(item) },
-            ) { onOpen(item) }
+            ) { onOpen(n, item) }
         }
     }
 }
