@@ -26,7 +26,6 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -256,7 +255,7 @@ private fun Menu(title: String, subtitle: String?, onClose: () -> Unit, content:
 
 @Composable
 private fun MenuItem(text: String, icon: Icon?, modifier: Modifier = Modifier, hint: String? = null, onClick: () -> Unit) {
-    TvCard(onClick, modifier.fillMaxWidth()) {
+    TvCard(onClick, modifier.fillMaxWidth(), wide = true) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(18.dp)) { if (icon != null) TvIcon(icon, if (icon == Icon.Check) Palette.Accent else Palette.Text, 18.dp) }
             Spacer(Modifier.width(12.dp))
@@ -284,7 +283,7 @@ private fun ListName(title: String, initial: String, ready: List<String>, onClos
                 }
             }
             Box(
-                Modifier.width(720.dp).background(Palette.Glass, RoundedCornerShape(50)).border(1.dp, Palette.Line, RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.width(720.dp).background(Palette.Glass, Radius.Button).border(1.dp, Palette.Line, Radius.Button).padding(horizontal = 16.dp, vertical = 12.dp),
             ) {
                 Text(
                     name.ifEmpty { stringResource(if (ready.isEmpty()) R.string.list_name else R.string.list_name_own) },
@@ -320,7 +319,7 @@ internal fun FavoriteMark(modifier: Modifier = Modifier) {
 @Composable
 internal fun Notice(text: String, added: Boolean, modifier: Modifier = Modifier) {
     Row(
-        modifier.padding(bottom = 24.dp).background(Palette.SurfaceHi, RoundedCornerShape(50)).border(1.dp, Palette.Line, RoundedCornerShape(50)).padding(horizontal = 20.dp, vertical = 12.dp),
+        modifier.padding(bottom = 24.dp).background(Palette.SurfaceHi, Radius.M).border(1.dp, Palette.Line, Radius.M).padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TvIcon(if (added) Icon.Heart else Icon.HeartOutline, Palette.Accent, 18.dp)

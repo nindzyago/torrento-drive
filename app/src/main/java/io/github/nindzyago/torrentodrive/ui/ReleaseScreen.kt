@@ -175,7 +175,7 @@ internal fun ReleaseScreen(
                     val p = progressOf(file)
                     val seen = p?.finished == true || (lastIdx >= 0 && i < lastIdx)
                     val isLast = i == lastIdx
-                    TvCard(onClick = { onPlay(file) }, modifier = Modifier.fillMaxWidth()) {
+                    TvCard(onClick = { onPlay(file) }, modifier = Modifier.fillMaxWidth(), wide = true) {
                         if (p != null && p.resumable) ProgressLine(p)
                         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("%02d".format(i + 1), fontSize = Type.Caption, color = if (isLast) Palette.Accent else Palette.Muted, modifier = Modifier.width(24.dp))

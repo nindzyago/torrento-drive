@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -130,11 +129,11 @@ fun SearchField(
                 true
             }
             .focusable()
-            .background(Palette.Glass, RoundedCornerShape(50))
+            .background(Palette.Glass, Radius.Button)
             .border(
                 if (focused || editing) 2.dp else 1.dp,
                 if (focused || editing) Accent else Palette.Line,
-                RoundedCornerShape(50),
+                Radius.Button,
             )
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {

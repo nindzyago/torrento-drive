@@ -544,7 +544,7 @@ private fun Overlay(
                     Tag(stringResource(R.string.player_episode_of, index + 1, count), Palette.AccentSoft)
                     Spacer(Modifier.width(12.dp))
                 }
-                Text(file.name, fontSize = Type.Title, fontWeight = FontWeight.Bold, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Heading(file.name, Type.Title)
             }
         }
 
@@ -811,7 +811,7 @@ private fun TrackRow(label: String, selected: Boolean, onClick: () -> Unit, modi
     Button(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().padding(vertical = 2.dp),
-        shape = ButtonDefaults.shape(Radius.M),
+        shape = ButtonDefaults.shape(Radius.Button),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
         colors = ButtonDefaults.colors(
             containerColor = Color.Transparent,

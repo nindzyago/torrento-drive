@@ -110,8 +110,9 @@ private fun PanelHandle(modifier: Modifier, label: String, open: Boolean, onClic
     var focused by remember { mutableStateOf(false) }
     Row(
         modifier
-            .clip(Radius.L)
             .onFocusChanged { focused = it.isFocused }
+            .focusGlow(focused, Radius.Button)
+            .clip(Radius.Button)
             .background(if (focused) Palette.Accent else if (open) Palette.Glass else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),

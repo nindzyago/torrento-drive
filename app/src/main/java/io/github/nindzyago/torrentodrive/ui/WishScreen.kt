@@ -131,7 +131,7 @@ fun WishScreen(warmup: VoiceWarmup, onClose: () -> Unit) {
                         Sent.ToAuthor -> R.string.wish_sent
                     },
                 ),
-                fontSize = Type.Headline, fontWeight = FontWeight.Bold, color = Palette.Text,
+                fontSize = Type.Headline, fontFamily = Fonts.Heading, fontWeight = Fonts.HeadingWeight, color = Palette.Text,
             )
             Spacer(Modifier.height(8.dp))
             Text(

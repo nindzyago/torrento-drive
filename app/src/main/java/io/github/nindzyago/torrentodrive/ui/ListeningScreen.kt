@@ -210,7 +210,8 @@ fun ListeningScreen(
                 Phase.Failed -> stringResource(R.string.listen_failed)
             },
             fontSize = Type.Headline,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            fontFamily = Fonts.Heading,
+            fontWeight = Fonts.HeadingWeight,
             color = Color.White,
         )
         Spacer(Modifier.height(24.dp))

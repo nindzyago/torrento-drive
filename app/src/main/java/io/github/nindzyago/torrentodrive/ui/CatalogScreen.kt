@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -120,7 +119,8 @@ internal fun ScreenTabs(names: List<String>, selectedNow: () -> Int, focus: List
                         focused = it.isFocused
                         if (it.isFocused) onSelect(i)
                     }
-                    .clip(RoundedCornerShape(50))
+                    .focusGlow(focused, Radius.Button)
+                    .clip(Radius.Button)
                     .background(if (focused) Palette.Accent else if (i == selected) Palette.Text else Color.Transparent)
                     .clickable { focusManager.moveFocus(FocusDirection.Down) }
                     .padding(horizontal = 16.dp, vertical = 7.dp),

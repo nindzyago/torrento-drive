@@ -159,7 +159,7 @@ private fun NavItem(
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(BorderStroke(1.dp, if (selected) Palette.Line else Color.Transparent), shape = shape),
-            focusedBorder = Border(BorderStroke(2.dp, Palette.Accent), shape = shape),
+            focusedBorder = Border(FocusRing, shape = shape),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
     ) {
@@ -188,7 +188,7 @@ private fun SectionHeader(title: String, subtitle: String? = null) {
 /** A choice among several: a card with a round mark, a title (with an optional badge) and a description. */
 @Composable
 private fun RadioCard(title: String, description: String?, selected: Boolean, badge: String? = null, onClick: () -> Unit) {
-    TvCard(onClick, Modifier.fillMaxWidth()) {
+    TvCard(onClick, Modifier.fillMaxWidth(), wide = true) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
             Box(
                 Modifier.padding(top = 2.dp).size(18.dp).border(2.dp, if (selected) Palette.Accent else Palette.Muted, CircleShape),
@@ -275,7 +275,7 @@ private fun DiagnosticsDialog(onClose: () -> Unit) {
         Column(Modifier.fillMaxSize().background(Palette.Bg).padding(horizontal = 40.dp, vertical = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.diagnostics_title), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Palette.Text)
+                    Heading(stringResource(R.string.diagnostics_title), Type.Title)
                     Text(header, fontSize = 11.sp, color = Palette.Muted)
                 }
                 TvButton(stringResource(R.string.diagnostics_close), onClose, Modifier.focusRequester(close))
@@ -491,7 +491,7 @@ private fun LogSection() {
     val time = remember { java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.US) }
     SectionHeader(stringResource(R.string.settings_log), stringResource(if (entries.isEmpty()) R.string.log_empty else R.string.log_hint))
     entries.forEach { e ->
-        TvCard({ open = if (open == e) null else e }, Modifier.fillMaxWidth()) {
+        TvCard({ open = if (open == e) null else e }, Modifier.fillMaxWidth(), wide = true) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val (label, color) = when (e.kind) {

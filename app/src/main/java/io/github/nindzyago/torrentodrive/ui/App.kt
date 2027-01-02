@@ -45,7 +45,6 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MonotonicFrameClock
@@ -1026,6 +1025,7 @@ private fun SearchingPlaceholders() {
                 modifier = (if (i == 0) Modifier.focusRequester(first) else Modifier)
                     .fillMaxWidth()
                     .semantics { contentDescription = description },
+                wide = true,
             ) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -1052,7 +1052,7 @@ private fun PlaceholderBar(modifier: Modifier) {
 
 @Composable
 private fun ResultCard(item: TorrentItem, favorite: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
-    TvCard(onClick, modifier.fillMaxWidth(), onLongClick) {
+    TvCard(onClick, modifier.fillMaxWidth(), onLongClick, wide = true) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(item.title, fontSize = Type.Caption, fontWeight = FontWeight.SemiBold, color = Palette.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -1069,7 +1069,7 @@ private fun ResultCard(item: TorrentItem, favorite: Boolean, onClick: () -> Unit
                 Spacer(Modifier.width(20.dp))
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("${item.seeds}", fontSize = Type.Title, fontWeight = FontWeight.ExtraBold, color = seedColor(item.seeds))
+                Heading("${item.seeds}", Type.Title, color = seedColor(item.seeds))
                 Text(pluralStringResource(R.plurals.seeds_label, item.seeds), fontSize = Type.Caption, color = Palette.Muted)
             }
         }
