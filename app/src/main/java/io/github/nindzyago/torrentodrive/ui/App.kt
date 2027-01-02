@@ -694,7 +694,10 @@ private fun HomeScreen(
             onCatalogReturnUsed()
             // the release may have left the row meanwhile: then focus goes to the screen's name
             delay(600)
-            if (!restored) runCatching { tabFocus[page].requestFocus() }
+            if (!restored) {
+                runCatching { tabFocus[page].requestFocus() }
+                restored = true
+            }
         }
     }
     // Back from anywhere else on the home screen returns to the initial state; Back on the initial element exits the app
