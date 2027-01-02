@@ -95,6 +95,7 @@ import io.github.nindzyago.torrentodrive.engine.TorrentFile
 import io.github.nindzyago.torrentodrive.engine.TorrentStats
 import io.github.nindzyago.torrentodrive.metrics.Metrics
 import io.github.nindzyago.torrentodrive.metrics.PlaybackWatch
+import io.github.nindzyago.torrentodrive.wishes.Wishes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -149,6 +150,10 @@ internal fun PlayerScreen(
     preload: suspend (TorrentFile) -> Unit,
     stats: suspend () -> TorrentStats?,
     onExternal: (TorrentFile) -> Unit,
+    /** Calls back once the microphone may be used, or the user has refused it. */
+    askMic: (() -> Unit) -> Unit,
+    /** The screen to say a wish on, over the paused film. */
+    wish: @Composable (onClose: () -> Unit) -> Unit,
     onExit: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -194,6 +199,11 @@ internal fun PlayerScreen(
     var lastAction by remember { mutableStateOf("start" to System.currentTimeMillis()) }
     /** The panel was just closed: focus goes back to the button that opened it. */
     var backToTracks by remember { mutableStateOf(false) }
+    /** A wish is being said over the paused film. */
+    var wishOpen by remember { mutableStateOf(false) }
+    /** The film was playing when the light bulb was pressed: it goes on afterwards. */
+    var playAfterWish by remember { mutableStateOf(false) }
+    var backToWish by remember { mutableStateOf(false) }
     /** OK brought up the overlay: its key-up must not reach the play button that now has focus. */
     var swallowOkUp by remember { mutableStateOf(false) }
 
@@ -342,7 +352,9 @@ internal fun PlayerScreen(
     val errorFocus = remember { FocusRequester() }
     val tracksFocus = remember { FocusRequester() }
     val tracksButtonFocus = remember { FocusRequester() }
-    LaunchedEffect(controls, nextCard, error, tracksOpen) {
+    val wishFocus = remember { FocusRequester() }
+    LaunchedEffect(controls, nextCard, error, tracksOpen, wishOpen) {
+        if (wishOpen) return@LaunchedEffect // it has buttons of its own
         delay(50) // let the overlay compose before moving focus into it
         runCatching {
             when {
@@ -350,11 +362,13 @@ internal fun PlayerScreen(
                 tracksOpen -> tracksFocus.requestFocus()
                 nextCard && !controls -> nextFocus.requestFocus()
                 controls && backToTracks -> tracksButtonFocus.requestFocus()
+                controls && backToWish -> wishFocus.requestFocus()
                 controls -> playFocus.requestFocus()
                 else -> rootFocus.requestFocus()
             }
         }
         backToTracks = false
+        backToWish = false
     }
 
     fun back() {
@@ -365,7 +379,22 @@ internal fun PlayerScreen(
         }
     }
 
-    BackHandler { back() }
+    fun openWish() {
+        playAfterWish = player.playWhenReady
+        player.pause()
+        save()
+        // the question about the microphone is asked over the film, not over an empty screen
+        askMic { wishOpen = true }
+    }
+
+    fun closeWish() {
+        wishOpen = false
+        controls = true
+        backToWish = true
+        if (playAfterWish) player.play()
+    }
+
+    BackHandler { if (wishOpen) closeWish() else back() }
 
     fun seekBy(ms: Long) {
         watch.did("seek")
@@ -456,6 +485,8 @@ internal fun PlayerScreen(
                 onFromStart = { player.seekTo(0); resumedFrom = null },
                 tracksFocus = tracksButtonFocus,
                 onTracks = { tracksOpen = true },
+                wishFocus = wishFocus,
+                onWish = if (Wishes.available) ::openWish else null,
                 onExternal = if (hasExternal) { { save(); onExternal(file) } } else null,
             )
         }
@@ -502,6 +533,10 @@ internal fun PlayerScreen(
             )
         }
     }
+    // beside the player's box and not in it: that one catches Back and the arrows before anything inside
+    if (wishOpen) {
+        Box(Modifier.fillMaxSize().background(Color(0xF20B0C10)).padding(horizontal = ScreenGutter, vertical = ScreenInset)) { wish(::closeWish) }
+    }
 }
 
 @Composable
@@ -526,6 +561,9 @@ private fun Overlay(
     onFromStart: () -> Unit,
     tracksFocus: FocusRequester,
     onTracks: () -> Unit,
+    wishFocus: FocusRequester,
+    /** Null when wishes can't be sent from this build. */
+    onWish: (() -> Unit)?,
     /** Null when no other app can play video: the button is not shown. */
     onExternal: (() -> Unit)?,
 ) {
@@ -582,6 +620,7 @@ private fun Overlay(
                     TvButton(stringResource(R.string.player_tracks), onTracks, Modifier.focusRequester(tracksFocus))
                 }
                 if (onExternal != null) TvButton(stringResource(R.string.player_external), onExternal)
+                if (onWish != null) TvIconButton(Icon.Bulb, stringResource(R.string.wish), onWish, Modifier.focusRequester(wishFocus))
             }
         }
     }

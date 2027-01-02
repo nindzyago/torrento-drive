@@ -417,12 +417,13 @@ impl Engine {
         })
     }
 
-    /// Fills the cache with the start of a file, and its end, where many containers keep their index.
+    /// Loads the start of a file, and its end, where many containers keep their index.
     /// Progress is in [`Engine::status`].
     pub async fn preload(self: &Arc<Self>, hash: &str, id: usize) -> anyhow::Result<()> {
         let torrent = self.torrent(hash).await?;
         let file = torrent.file(id)?.clone();
-        let head = (self.cache_limit / 4).min(file.len);
+        // a small part: the viewer waits for it. The rest of the cache fills while the film plays
+        let head = (self.cache_limit / 20 * 3).min(file.len);
         let tail = MB.min(file.len - head);
         let have = Arc::new(AtomicU64::new(0));
         let mut tasks = vec![];

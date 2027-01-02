@@ -131,10 +131,10 @@ class TorrentEngine(context: Context) {
         /** Whether a player is reading from the engine right now. */
         internal fun busy(): Boolean = started && runCatching { answer(Native.busy()) == true }.getOrDefault(false)
 
-        /** Memory for films: 96 MB on a 2 GB box (TorrServer took 64 besides its own process), more where there is more. */
+        /** Memory for films: 160 MB on a 2 GB box, more where there is more. Six tenths of it are what is ahead of the player. */
         internal fun cacheSize(totalMemory: Long): Long {
             val mb = 1024L * 1024
-            return (totalMemory / 20).coerceIn(64 * mb, 256 * mb)
+            return (totalMemory / 12).coerceIn(64 * mb, 384 * mb)
         }
     }
 }
