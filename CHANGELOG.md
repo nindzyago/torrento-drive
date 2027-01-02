@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.1
+
+- Back from a film's page brings the catalogue back exactly as it was. Before, the row started from that film and then slid to its
+  place, and the other row went back to its beginning.
+
 ## 0.13.0
 
 - **Themes**: **Settings → Appearance** has three. *Classic* is the look from before the last version, with round buttons, and it is
